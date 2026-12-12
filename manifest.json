@@ -1,0 +1,11 @@
+{
+  "name": "PS Workshop - تسيير ألعاب البلايستيشن",
+  "short_name": "PS Workshop",
+  "description": "تطبيق تسيير فلاش وتعمير ألعاب PS4 و PS3 وتتبع تنصيب طلبات الكليان",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
+  "dir": "rtl",
+  "lang": "ar"
+}

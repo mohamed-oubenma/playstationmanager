@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>PS Workshop | تسيير فلاش وتعمير ألعاب PS4 &amp; PS3</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="dark">
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <span class="ps-sym sym-tri">△</span>
+            <span class="ps-sym sym-cir">○</span>
+            <span class="ps-sym sym-crs">✕</span>
+            <span class="ps-sym sym-sqr">□</span>
+          </div>
+          <div class="brand-text">
+            <h1 id="header-shop-name">ورشة فلاش وتعمير البلايستيشن</h1>
+            <p class="brand-sub">تسيير طلبات الكليان، ألعاب PS4 و PS3، ومتابعة التنصيب</p>
+          </div>
+        </div>
+
+        <nav class="desktop-nav" aria-label="التنقل الرئيسي">
+          <button type="button" class="nav-btn active" data-nav="orders">
+            <span>الطلبات والتنصيب</span>
+            <span class="nav-badge" id="nav-badge-orders">0</span>
+          </button>
+          <button type="button" class="nav-btn nav-btn-primary" data-nav="builder">
+            <span>+ كليان / طلب جديد</span>
+          </button>
+          <button type="button" class="nav-btn" data-nav="catalog">
+            <span>مكتبة الألعاب</span>
+            <span class="nav-badge nav-badge-muted" id="nav-badge-catalog">0</span>
+          </button>
+          <button type="button" class="nav-btn" data-nav="settings">
+            <span>الإعدادات والنسخ</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" id="btn-theme-toggle" title="تبديل المظهر (داكن / فاتح)" aria-label="تبديل المظهر">
+            <span id="theme-icon">☀️</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- ==================== VIEW 1: ORDERS & INSTALL CHECKLIST ==================== -->
+      <section id="view-orders" class="view active" aria-labelledby="heading-orders">
+        <div class="kpi-strip" id="orders-kpis"></div>
+
+        <div id="demo-banner" class="demo-banner hidden">
+          <div class="demo-banner-text">
+            <strong>💡 أمثلة تجريبية جاهزة:</strong>
+            <span>هاد الطلبات محطوطين غير كمثال باش تجرب التطبيق. ملي تبغي تبدا الخدمة الحقيقية تقدر تمسحهم بضغطة واحدة.</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-warning" id="btn-clear-demo">مسح الأمثلة</button>
+        </div>
+
+        <div class="orders-toolbar">
+          <div class="filter-pills" id="orders-status-filters">
+            <button type="button" class="pill active" data-status-filter="active">النشطة</button>
+            <button type="button" class="pill" data-status-filter="in_progress">قيد التنصيب</button>
+            <button type="button" class="pill" data-status-filter="ready">واجدة للتسليم</button>
+            <button type="button" class="pill" data-status-filter="delivered">الأرشيف (تسلمات)</button>
+          </div>
+
+          <div class="orders-toolbar-right">
+            <div class="platform-mini-filter" id="orders-platform-filters">
+              <button type="button" class="mini-pill active" data-platform-filter="ALL">الكل</button>
+              <button type="button" class="mini-pill" data-platform-filter="PS4">PS4</button>
+              <button type="button" class="mini-pill" data-platform-filter="PS3">PS3</button>
+            </div>
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="search" id="orders-search" placeholder="قلب باسم الكليان، التذكرة، أو البلا..." />
+            </div>
+            <button type="button" class="btn btn-primary btn-new-inline" id="btn-orders-new">
+              + طلب جديد
+            </button>
+          </div>
+        </div>
+
+        <div class="orders-workspace" id="orders-workspace">
+          <div class="orders-list-col" id="orders-list-col">
+            <div id="orders-list" class="orders-list"></div>
+          </div>
+
+          <div class="order-detail-col" id="order-detail-col">
+            <div id="order-detail" class="order-detail-card"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: NEW / EDIT ORDER BUILDER ==================== -->
+      <section id="view-builder" class="view" aria-labelledby="heading-builder">
+        <div class="view-header">
+          <div>
+            <h2 id="heading-builder">طلب جديد (كليان جديد)</h2>
+            <p class="view-subtitle">سجّل اسم الكليان، اختار أشمن بلا عندو، وعلم على الألعاب لي بغا يعمر</p>
+          </div>
+          <button type="button" class="btn btn-ghost hidden" id="btn-builder-cancel-edit">إلغاء التعديل</button>
+        </div>
+
+        <form id="order-builder-form" class="builder-grid" novalidate>
+          <!-- Column 1: Customer & Console -->
+          <div class="card builder-info-card">
+            <div class="card-header">
+              <h3>1. معلومات الكليان والبلايستيشن</h3>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="input-customer-name">اسم الكليان <span class="req">*</span></label>
+                <input type="text" id="input-customer-name" required placeholder="مثال: أمين بنعلي" />
+              </div>
+              <div class="form-group">
+                <label for="input-customer-phone">رقم الهاتف (اختياري للواتساب)</label>
+                <input type="tel" id="input-customer-phone" dir="ltr" placeholder="06 XX XX XX XX" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>أشمن بلا عند الكليان بالضبط؟ <span class="req">*</span></label>
+              <div class="console-picker-group">
+                <div class="console-group-label ps4-label">PlayStation 4</div>
+                <div class="console-grid" id="console-grid-ps4"></div>
+                <div class="console-group-label ps3-label">PlayStation 3</div>
+                <div class="console-grid" id="console-grid-ps3"></div>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>حجم الديسك (Storage)</label>
+                <div class="disk-chips" id="disk-chips"></div>
+              </div>
+              <div class="form-group">
+                <label for="input-usable-space">المساحة الصافية للتعمير (GB)</label>
+                <div class="input-with-unit">
+                  <input type="number" id="input-usable-space" min="5" max="4000" step="1" />
+                  <span class="unit">GB</span>
+                </div>
+                <small class="field-hint">تقدر تبدلها يدوياً إلى كانت البلا ديجا فيها ألعاب وباقية فيها غير مساحة معينة</small>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>نوع الخدمة</label>
+              <div class="service-type-pills" id="service-type-pills">
+                <button type="button" class="pill active" data-service="flash_games">فلاش + ألعاب</button>
+                <button type="button" class="pill" data-service="games_only">ألعاب فقط (مفلاشية)</button>
+                <button type="button" class="pill" data-service="repair_games">إصلاح + ألعاب</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="input-console-note">علامة مميزة للبلا / نسخة السيستيم (باش تعقل عليها)</label>
+              <input type="text" id="input-console-note" placeholder="مثال: كحلة فيها ستيكر أحمر، مانيتة زرقا، نسخة 11.00..." />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="input-price-mad">الثمن الإجمالي (درهم - اختياري)</label>
+                <div class="input-with-unit">
+                  <input type="number" id="input-price-mad" min="0" step="5" placeholder="0" />
+                  <span class="unit">DH</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="input-paid-mad">التسبيق / المخلص دابا (درهم)</label>
+                <div class="input-with-unit">
+                  <input type="number" id="input-paid-mad" min="0" step="5" placeholder="0" />
+                  <span class="unit">DH</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Game Picker -->
+          <div class="card builder-games-card">
+            <div class="card-header builder-games-header">
+              <div>
+                <h3>2. اختيار الألعاب (<span id="builder-platform-label">PS4</span>)</h3>
+                <p class="card-sub">الألعاب كتبدل تلقائياً على حساب البلا لي اخترتي</p>
+              </div>
+              <label class="switch-inline" title="إظهار غير الألعاب المتوفرة فالمحل">
+                <input type="checkbox" id="toggle-builder-available-only" checked />
+                <span class="switch-slider"></span>
+                <span>المتوفرة عندي فقط</span>
+              </label>
+            </div>
+
+            <div class="builder-games-controls">
+              <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="search" id="builder-games-search" placeholder="قلب على لعبة (مثال: GTA, PES, FIFA, God of War)..." />
+              </div>
+              <select id="builder-genre-filter" class="select-input" aria-label="تصفية حسب النوع">
+                <option value="ALL">كل الأنواع</option>
+              </select>
+            </div>
+
+            <div id="builder-selected-chips" class="selected-chips-bar hidden"></div>
+
+            <div id="builder-games-list" class="builder-games-list"></div>
+          </div>
+
+          <!-- Sticky Summary Footer -->
+          <div class="builder-sticky-bar">
+            <div class="builder-capacity-wrap">
+              <div class="capacity-text">
+                <span>المختارة: <strong id="builder-count">0</strong> لعبة</span>
+                <span class="capacity-gb" dir="ltr">
+                  <strong id="builder-total-gb">0</strong> / <span id="builder-usable-gb">408</span> GB
+                </span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="builder-space-bar" style="width: 0%"></div>
+              </div>
+              <div class="capacity-warning hidden" id="builder-space-warning">
+                ⚠️ المساحة ديال الألعاب المختارة فاتت المساحة المتوفرة فالبلا!
+              </div>
+            </div>
+
+            <div class="builder-submit-actions">
+              <button type="submit" class="btn btn-primary btn-lg" id="btn-builder-submit">
+                حفظ الطلب وبدء التنصيب ✓
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== VIEW 3: CATALOG (MY AVAILABLE GAMES) ==================== -->
+      <section id="view-catalog" class="view" aria-labelledby="heading-catalog">
+        <div class="view-header">
+          <div>
+            <h2 id="heading-catalog">مكتبة الألعاب (الألعاب المتوفرة عندي)</h2>
+            <p class="view-subtitle">علم على الألعاب لي عندك فالمحل (فالهارد ديسك أو البيسي) باش يبانو ليك دغيا فاش يجي الكليان</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-add-game">
+            + زيد لعبة جديدة
+          </button>
+        </div>
+
+        <div class="catalog-controls card">
+          <div class="catalog-top-row">
+            <div class="platform-tabs" id="catalog-platform-tabs">
+              <button type="button" class="platform-tab active" data-catalog-platform="PS4">
+                <span>ألعاب PS4</span>
+                <span class="tab-count" id="catalog-count-ps4">0 / 0</span>
+              </button>
+              <button type="button" class="platform-tab" data-catalog-platform="PS3">
+                <span>ألعاب PS3</span>
+                <span class="tab-count" id="catalog-count-ps3">0 / 0</span>
+              </button>
+            </div>
+
+            <div class="catalog-bulk-actions">
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-catalog-enable-all">تفعيل الظاهر الكل ✓</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-catalog-disable-all">إلغاء تحديد الكل</button>
+            </div>
+          </div>
+
+          <div class="catalog-filter-row">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="search" id="catalog-search" placeholder="قلب فالمكتبة بالسمية أو بالعربية..." />
+            </div>
+
+            <div class="filter-pills" id="catalog-avail-filters">
+              <button type="button" class="pill active" data-avail="ALL">الكل</button>
+              <button type="button" class="pill" data-avail="AVAILABLE">متوفرة عندي</button>
+              <button type="button" class="pill" data-avail="UNAVAILABLE">غير متوفرة</button>
+              <button type="button" class="pill pill-recommended" data-avail="RECOMMENDED">
+                ⭐ من الأفضل يكونو عندك (<span id="catalog-rec-count">0</span>)
+              </button>
+            </div>
+
+            <select id="catalog-genre-filter" class="select-input" aria-label="تصفية حسب النوع">
+              <option value="ALL">كل الأنواع</option>
+            </select>
+
+            <select id="catalog-drive-filter" class="select-input" aria-label="تصفية حسب الديسك">
+              <option value="ALL">كل الديسكات</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="catalog-recommended-banner" class="recommended-banner hidden">
+          <div>
+            <strong>⭐ قائمة التحميل المقترحة (من الأفضل يكونو عندك):</strong>
+            <span>هاد الألعاب مطلوبين بزاف فالمحلات ومازال ما كاينينش فالديسكات ديالك. غير تيليشارجي شي وحدة، فعّل الزر ديالها باش تدخل للمتوفر!</span>
+          </div>
+        </div>
+
+        <div id="catalog-list" class="catalog-grid"></div>
+      </section>
+
+      <!-- ==================== VIEW 4: SETTINGS & BACKUP ==================== -->
+      <section id="view-settings" class="view" aria-labelledby="heading-settings">
+        <div class="view-header">
+          <div>
+            <h2 id="heading-settings">الإعدادات والنسخ الاحتياطي</h2>
+            <p class="view-subtitle">تخصيص اسم المحل، رسالة الواتساب، وحفظ نسخة احتياطية من الألعاب والطلبات</p>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card">
+            <h3>🏪 إعدادات المحل والمظهر</h3>
+            <div class="form-group">
+              <label for="setting-shop-name">اسم المحل</label>
+              <input type="text" id="setting-shop-name" />
+            </div>
+            <div class="form-group">
+              <label for="setting-wa-template">قالب رسالة الواتساب للكليان (فاش توجد البلا)</label>
+              <textarea id="setting-wa-template" rows="3"></textarea>
+              <small class="field-hint">
+                المتغيرات المتاحة: <code dir="ltr">{name}</code> (اسم الكليان)، <code dir="ltr">{console}</code> (نوع البلا)، <code dir="ltr">{totalGames}</code> (عدد الألعاب)
+              </small>
+            </div>
+            <div class="settings-actions-row">
+              <button type="button" class="btn btn-primary" id="btn-save-settings">حفظ الإعدادات</button>
+              <button type="button" class="btn btn-ghost" id="btn-settings-theme">تبديل المظهر الداكن / الفاتح</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>💾 النسخ الاحتياطي (Backup)</h3>
+            <p class="card-sub">
+              المعلومات ديالك كتسجل محلياً فهاد الجهاز بلا أنترنيت. تقدر تحمل نسخة احتياطية باش ما يضيعش ليك الحساب أو تنقلو للتليفون مستقبلاً.
+            </p>
+            <div class="backup-buttons">
+              <button type="button" class="btn btn-primary" id="btn-export-backup">تحميل نسخة احتياطية (JSON) ⬇</button>
+              <label class="btn btn-outline file-upload-btn">
+                استيراد نسخة احتياطية (JSON) ⬆
+                <input type="file" id="input-import-backup" accept=".json,application/json" hidden />
+              </label>
+            </div>
+            <hr class="divider" />
+            <h4>بيانات التجربة</h4>
+            <div class="backup-buttons">
+              <button type="button" class="btn btn-sm btn-warning" id="btn-settings-clear-demo">مسح الأمثلة التجريبية</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-settings-restore-demo">إرجاع الأمثلة للتجربة</button>
+            </div>
+          </div>
+
+          <div class="card card-full">
+            <h3>📱 فكرة المرحلة الجاية: التحويل لأبليكاسيون ديال التليفون</h3>
+            <p class="card-sub">
+              هاد النسخة دابا خدامة ويب وكتلائم شاشة التليفون والبيسي، وتقدر تجربها فالمحل حتى تعجبك.
+              ملي نبغيو نقلبوها أبليكاسيون ديال التليفون (Android APK)، نقدرو نغلفو هاد التصميم ولا نطوروه بـ React Native / Capacitor مع ميزات بحال: سكان الكود بار/QR على البلا، طباعة تيكيت بالبلوتوث، ومزامنة البيانات بين البيسي والتليفون.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-nav" aria-label="التنقل على الهاتف">
+      <button type="button" class="mobile-nav-btn active" data-nav="orders">
+        <span class="mnav-icon">📋</span>
+        <span>الطلبات</span>
+      </button>
+      <button type="button" class="mobile-nav-btn mobile-nav-create" data-nav="builder">
+        <span class="mnav-icon">＋</span>
+        <span>طلب جديد</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-nav="catalog">
+        <span class="mnav-icon">🎮</span>
+        <span>الألعاب</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-nav="settings">
+        <span class="mnav-icon">⚙️</span>
+        <span>الإعدادات</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT GAME ==================== -->
+  <div id="modal-game" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-game-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-game-title">إضافة لعبة جديدة</h3>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-game" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="form-game-modal" class="modal-body">
+        <input type="hidden" id="game-modal-id" />
+        <div class="form-group">
+          <label for="game-modal-title">اسم اللعبة <span class="req">*</span></label>
+          <input type="text" id="game-modal-title" dir="ltr" required placeholder="مثال: PES 2021 Patch 2026" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="game-modal-platform">المنصة (Console)</label>
+            <select id="game-modal-platform" class="select-input">
+              <option value="PS4">PS4</option>
+              <option value="PS3">PS3</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="game-modal-size">الحجم التقريبي (GB) <span class="req">*</span></label>
+            <input type="number" id="game-modal-size" min="1" max="300" step="1" required value="35" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="game-modal-genre">النوع</label>
+            <select id="game-modal-genre" class="select-input"></select>
+          </div>
+          <div class="form-group">
+            <label for="game-modal-drive">فين مخزنة؟ (اختياري)</label>
+            <input type="text" id="game-modal-drive" placeholder="مثال: Disque 1 / HDD-B" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="game-modal-aliases">كلمات مساعدة للبحث (اختياري)</label>
+          <input type="text" id="game-modal-aliases" placeholder="مثال: كرة قدم بيس باتش" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="game-modal-available" checked />
+          <span>اللعبة متوفرة عندي فالمحل دابا</span>
+        </label>
+        <label class="checkbox-row" style="margin-top:8px">
+          <input type="checkbox" id="game-modal-recommended" />
+          <span>لعبة مطلوبة بزاف (مقترحة للتحميل مستقبلاً ⭐)</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger hidden" id="btn-game-modal-delete">حذف اللعبة</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost" data-close-modal="modal-game">إلغاء</button>
+            <button type="submit" class="btn btn-primary">حفظ اللعبة</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM DIALOG ==================== -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="confirm-title">تأكيد</h3>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-confirm" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message"></p>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" id="confirm-cancel">إلغاء</button>
+          <button type="button" class="btn btn-danger" id="confirm-ok">تأكيد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PRINT TICKET ==================== -->
+  <div id="modal-print" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-ticket">
+      <div class="modal-header no-print">
+        <h3>تذكرة الكليان / وصل الاستلام</h3>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-print" aria-label="إغلاق">✕</button>
+      </div>
+      <div id="print-ticket-body" class="ticket-body"></div>
+      <div class="modal-footer no-print">
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-print">إغلاق</button>
+          <button type="button" class="btn btn-primary" id="btn-do-print">طباعة التذكرة 🖨️</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="data/games.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
