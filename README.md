@@ -6,6 +6,8 @@ A browser-based manager for PS3 and PS4 workshop orders, with an Arabic / Morocc
 
 - Track customer orders, installation progress, payments in MAD, and delivery status.
 - Browse and manage a starter game catalog with storage sizes and drive labels.
+- Prioritize missing games using researched PS3 and PS4 shortlists, with source links and a suggested acquisition order.
+- Recognize games by small local covers beside their names in the catalog, order builder, installation checklist, and tickets.
 - Build orders against the console's estimated usable disk space.
 - Print customer tickets and prepare WhatsApp messages.
 - Switch between light and dark themes.
@@ -27,11 +29,21 @@ Orders, catalog changes, and settings are stored in the current browser's `local
 
 The app starts with two labeled demo orders, which can be removed using the demo banner.
 
+## Game artwork
+
+Game covers and logos are stored in `assets/games/` as JPEG thumbnails with a maximum dimension of 128 pixels. They load on demand and work without an external image service. Shared artwork is reused across console versions, and custom games use a controller placeholder.
+
+Hover the mouse over a game picture for about a second to see a larger preview and its title. Moving away, scrolling, clicking, or pressing Escape dismisses it. The preview reuses the local thumbnail.
+
+Artwork sources and edition notes are recorded in [`assets/games/sources.json`](assets/games/sources.json). Some editions share the original game's art; unofficial patches and mods use a series logo where appropriate. Artwork belongs to its respective rights holders.
+
 ## Project files
 
 - `index.html`: application layout.
 - `styles.css`: responsive styles and themes.
 - `data/games.js`: starter catalog and console models.
+- `data/recommendations.js`: researched acquisition lists and additional catalog games; see [research notes](docs/recommendation-research.md).
+- `data/game-artwork.js`: local artwork filenames keyed by catalog game IDs.
 - `js/storage.js`: browser persistence, migration, and backups.
 - `js/app.js`: interface and application behavior.
 - `manifest.json`: web app metadata.

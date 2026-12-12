@@ -55,6 +55,89 @@
       .replace(/'/g, '&#39;');
   }
 
+  function renderGameCover(game, size) {
+    const artwork = global.PSGameArtwork || {};
+    const id = game.gameId || game.id;
+    const file = Object.prototype.hasOwnProperty.call(artwork, id) ? artwork[id] : '';
+    return (
+      '<span class="game-cover' + (size ? ' game-cover--' + size : '') + '" aria-hidden="true"' +
+      (file ? ' data-game-title="' + escapeHtml(game.title) + '"' : '') + '>' +
+      (file
+        ? '<img src="assets/games/' + escapeHtml(file) + '" alt="" width="96" height="128" loading="lazy" decoding="async">'
+        : '') +
+      '</span>'
+    );
+  }
+
+  function bindGameCoverPreview() {
+    const preview = document.createElement('div');
+    preview.className = 'game-cover-preview';
+    preview.hidden = true;
+    preview.setAttribute('aria-hidden', 'true');
+    preview.innerHTML = '<img alt=""><div class="game-cover-preview-title" dir="ltr"></div>';
+    document.body.appendChild(preview);
+
+    const previewImage = preview.querySelector('img');
+    const previewTitle = preview.querySelector('.game-cover-preview-title');
+    let activeCover = null;
+    let timer = null;
+
+    function hidePreview() {
+      clearTimeout(timer);
+      timer = null;
+      activeCover = null;
+      preview.hidden = true;
+    }
+
+    document.addEventListener('pointerover', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      const cover = e.target.closest('.game-cover[data-game-title]');
+      if (!cover || cover === activeCover) return;
+      hidePreview();
+      activeCover = cover;
+      timer = setTimeout(function () {
+        const image = cover.querySelector('img');
+        if (!cover.isConnected || !cover.matches(':hover') || !image || !image.complete || !image.naturalWidth) {
+          hidePreview();
+          return;
+        }
+
+        // Reuse the small local image without downloading a larger version.
+        previewImage.src = image.currentSrc || image.src;
+        previewTitle.textContent = cover.dataset.gameTitle;
+        preview.hidden = false;
+
+        const rect = cover.getBoundingClientRect();
+        const bounds = preview.getBoundingClientRect();
+        const margin = 12;
+        let left = rect.right + margin;
+        if (left + bounds.width > global.innerWidth - margin) {
+          left = rect.left - bounds.width - margin;
+        }
+        preview.style.left = Math.max(margin, Math.min(left, global.innerWidth - bounds.width - margin)) + 'px';
+        preview.style.top = Math.max(margin, Math.min(
+          rect.top + (rect.height - bounds.height) / 2,
+          global.innerHeight - bounds.height - margin
+        )) + 'px';
+      }, 700);
+    });
+
+    document.addEventListener('pointerout', function (e) {
+      if (activeCover && activeCover.contains(e.target) && !activeCover.contains(e.relatedTarget)) hidePreview();
+    });
+    previewImage.addEventListener('error', hidePreview);
+    document.addEventListener('pointerdown', hidePreview, true);
+    document.addEventListener('click', hidePreview, true);
+    document.addEventListener('input', hidePreview, true);
+    document.addEventListener('change', hidePreview, true);
+    document.addEventListener('scroll', hidePreview, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hidePreview();
+    });
+    global.addEventListener('resize', hidePreview);
+    global.addEventListener('blur', hidePreview);
+  }
+
   function formatSize(gb) {
     const n = Number(gb) || 0;
     return n + ' GB';
@@ -471,6 +554,7 @@
               '">' +
               '  <div class="install-item-main">' +
               '    <button type="button" class="install-check-btn" title="اضغط باش تسجل أنها تانستالات">✓</button>' +
+              renderGameCover(g, 'small') +
               '    <div class="install-game-info">' +
               '      <div class="install-game-title" dir="ltr">' +
               escapeHtml(g.title) +
@@ -509,6 +593,7 @@
               '">' +
               '  <div class="install-item-main">' +
               '    <button type="button" class="install-check-btn checked" title="إرجاع للباقي">✓</button>' +
+              renderGameCover(g, 'small') +
               '    <div class="install-game-info">' +
               '      <div class="install-game-title" dir="ltr">' +
               escapeHtml(g.title) +
@@ -829,6 +914,7 @@
           return (
             '<li>' +
             (g.installed ? '☑ ' : '☐ ') +
+            renderGameCover(g, 'chip') +
             '<span dir="ltr">' +
             escapeHtml(g.title) +
             ' (' +
@@ -1001,6 +1087,7 @@
           if (!g) return '';
           return (
             '<span class="selected-chip">' +
+            renderGameCover(g, 'chip') +
             '<span dir="ltr">' +
             escapeHtml(g.title) +
             ' (' +
@@ -1059,6 +1146,7 @@
           '" data-pick-game="' +
           escapeHtml(g.id) +
           '">' +
+          renderGameCover(g) +
           '  <div class="picker-game-info">' +
           '    <div class="picker-game-title" dir="ltr">' +
           escapeHtml(g.title) +
@@ -1234,7 +1322,7 @@
   // ==================== VIEW 3: CATALOG ====================
   function getFilteredCatalogGames() {
     const q = ui.catalogSearch.trim().toLowerCase();
-    return state.catalog.filter(function (g) {
+    const filtered = state.catalog.filter(function (g) {
       if (g.platform !== ui.catalogPlatform) return false;
       if (ui.catalogAvailFilter === 'AVAILABLE' && !g.available) return false;
       if (ui.catalogAvailFilter === 'UNAVAILABLE' && g.available) return false;
@@ -1247,6 +1335,27 @@
       }
       return true;
     });
+    if (ui.catalogAvailFilter === 'RECOMMENDED') {
+      const recommendations = DATA.RECOMMENDATIONS.games;
+      filtered.sort(function (a, b) {
+        const priorityA = recommendations[a.id] ? recommendations[a.id].priority : Infinity;
+        const priorityB = recommendations[b.id] ? recommendations[b.id].priority : Infinity;
+        return priorityA - priorityB;
+      });
+    }
+    return filtered;
+  }
+
+  function renderRecommendation(game) {
+    const research = DATA.RECOMMENDATIONS;
+    const recommendation = research.games[game.id];
+    if (!recommendation) return '';
+    const source = research.sources[recommendation.sourceId];
+    return '<div class="catalog-recommendation">' +
+      '<p><strong>الأولوية ' + recommendation.priority + '</strong> · ' + escapeHtml(recommendation.reason) + '</p>' +
+      '<a href="' + escapeHtml(source.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(source.label) + ' ↗</a>' +
+      (recommendation.note ? '<p class="catalog-recommendation-note">' + escapeHtml(recommendation.note) + '</p>' : '') +
+      '</div>';
   }
 
   function populateDriveFilter() {
@@ -1327,6 +1436,7 @@
           (g.available ? 'is-available ' : '') +
           (isRecMissing ? 'is-recommended-missing' : '') +
           '">' +
+          renderGameCover(g) +
           '  <div class="catalog-card-info">' +
           '    <div class="catalog-card-title" dir="ltr">' +
           escapeHtml(g.title) +
@@ -1342,6 +1452,7 @@
           (isRecMissing ? '<span class="badge badge-warning">⭐ من الأفضل تكون عندك</span>' : '') +
           (g.custom ? '<span class="badge badge-ps4">مضافة</span>' : '') +
           '    </div>' +
+          (isRecMissing ? renderRecommendation(g) : '') +
           '  </div>' +
           '  <div class="catalog-card-controls">' +
           '    <button type="button" class="btn btn-sm btn-ghost" data-edit-game="' +
@@ -1488,6 +1599,13 @@
 
   // ==================== EVENT LISTENERS ====================
   function bindEvents() {
+    bindGameCoverPreview();
+
+    // Keep the controller placeholder visible if a local cover cannot be loaded.
+    document.addEventListener('error', function (e) {
+      if (e.target.matches && e.target.matches('.game-cover img')) e.target.remove();
+    }, true);
+
     // Navigation buttons
     document.addEventListener('click', function (e) {
       const navBtn = e.target.closest('[data-nav]');

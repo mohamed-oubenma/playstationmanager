@@ -146,6 +146,7 @@
   function createDefaultState() {
     return {
       version: 2,
+      recommendationsRevision: global.PSData.RECOMMENDATIONS.revision,
       nextTicketNumber: 3,
       catalog: createInitialCatalog(),
       orders: createDemoOrders(),
@@ -182,6 +183,21 @@
       }
     });
     return existingCatalog;
+  }
+
+  function refreshRecommendations(state) {
+    const research = global.PSData.RECOMMENDATIONS;
+    if (state.recommendationsRevision === research.revision) return false;
+    const starterIds = new Set(global.PSData.STARTER_GAMES.map(function (game) {
+      return game.id;
+    }));
+    state.catalog.forEach(function (game) {
+      if (!game.custom && starterIds.has(game.id)) {
+        game.recommended = Boolean(research.games[game.id]);
+      }
+    });
+    state.recommendationsRevision = research.revision;
+    return true;
   }
 
   function migrateFromLegacyV1() {
@@ -239,6 +255,7 @@
         return fresh;
       }
       parsed.catalog = mergeStarterCatalog(parsed.catalog);
+      const recommendationsChanged = refreshRecommendations(parsed);
       parsed.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {});
       if (typeof parsed.nextTicketNumber !== 'number' || parsed.nextTicketNumber < 1) {
         const maxNum = parsed.orders.reduce(function (max, o) {
@@ -246,6 +263,7 @@
         }, 0);
         parsed.nextTicketNumber = maxNum + 1;
       }
+      if (recommendationsChanged) saveState(parsed);
       return parsed;
     } catch (err) {
       console.error('Failed to load state:', err);
@@ -286,13 +304,16 @@
     ) {
       throw new Error('ملف النسخة الاحتياطية ماشي صحيح.');
     }
-    return {
+    const imported = {
       version: 2,
+      recommendationsRevision: candidate.recommendationsRevision,
       nextTicketNumber: Number(candidate.nextTicketNumber) || candidate.orders.length + 1,
       catalog: mergeStarterCatalog(candidate.catalog),
       orders: candidate.orders,
       settings: Object.assign({}, DEFAULT_SETTINGS, candidate.settings || {})
     };
+    refreshRecommendations(imported);
+    return imported;
   }
 
   global.PSStorage = {

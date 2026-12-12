@@ -120,32 +120,15 @@ button {
 }
 
 .brand-logo {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 2px;
-  padding: 7px 8px;
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
   border-radius: 12px;
-  background: linear-gradient(135deg, #1d4ed8, #6d28d9);
-  color: #fff;
-  font-weight: 800;
-  font-size: 11px;
-  line-height: 1;
+  background: #021322;
   flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
-
-.ps-sym {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 12px;
-  height: 12px;
-}
-
-.sym-tri { color: #6ee7b7; }
-.sym-cir { color: #fda4af; }
-.sym-crs { color: #93c5fd; }
-.sym-sqr { color: #f9a8d4; }
 
 .brand-text {
   min-width: 0;
@@ -980,6 +963,97 @@ body[data-theme='light'] .all-installed-banner h4 {
   gap: 8px;
 }
 
+/* Small local covers, shared by the catalog, picker, checklist, and ticket. */
+.game-cover {
+  display: inline-flex;
+  width: 48px;
+  height: 64px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: #f8fafc url('assets/games/placeholder.svg') center / 70% auto no-repeat;
+  vertical-align: middle;
+}
+
+.game-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #f8fafc;
+}
+
+.game-cover--small {
+  width: 36px;
+  height: 48px;
+}
+
+.game-cover--chip {
+  width: 20px;
+  height: 26px;
+  border-radius: 3px;
+}
+
+.game-cover[data-game-title] {
+  cursor: zoom-in;
+}
+
+.game-cover-preview {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  max-width: calc(100vw - 24px);
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.game-cover-preview[hidden] {
+  display: none;
+}
+
+.game-cover-preview img {
+  display: block;
+  width: 100%;
+  height: 280px;
+  max-height: calc(100vh - 120px);
+  border-radius: 6px;
+  background: #f8fafc;
+  object-fit: contain;
+}
+
+.game-cover-preview-title {
+  max-height: 4.2em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.picker-game-title,
+.catalog-card-title,
+.selected-chip {
+  overflow-wrap: anywhere;
+}
+
+.selected-chip {
+  max-width: 100%;
+}
+
+.selected-chip > span[dir] {
+  min-width: 0;
+}
+
 /* ==================== BUILDER VIEW ==================== */
 .builder-grid {
   display: grid;
@@ -1449,6 +1523,31 @@ body[data-theme='light'] .platform-tab.active[data-catalog-platform='PS3'] { col
   flex: 1;
 }
 
+.recommended-banner p {
+  margin: 6px 0 0;
+}
+
+.catalog-recommendation {
+  margin-top: 10px;
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.catalog-recommendation p {
+  margin: 0 0 4px;
+}
+
+.catalog-recommendation a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.catalog-recommendation-note {
+  margin-top: 6px;
+}
+
 .catalog-card-title {
   font-weight: 700;
   font-size: 0.93rem;
@@ -1689,6 +1788,10 @@ body[data-theme='light'] .mobile-nav-btn.active {
   margin-bottom: 4px;
 }
 
+.ticket-games-ol .game-cover {
+  margin-inline-end: 6px;
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 900px) {
   .orders-workspace {
@@ -1713,6 +1816,11 @@ body[data-theme='light'] .mobile-nav-btn.active {
 }
 
 @media (max-width: 768px) {
+  .brand-logo {
+    width: 56px;
+    height: 56px;
+  }
+
   .desktop-nav,
   .brand-sub,
   .btn-new-inline {
@@ -1761,7 +1869,25 @@ body[data-theme='light'] .mobile-nav-btn.active {
   }
 }
 
+@media (max-width: 480px) {
+  .catalog-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-card-controls {
+    flex-direction: column;
+  }
+
+  .install-item {
+    flex-wrap: wrap;
+  }
+}
+
 @media print {
+  .game-cover-preview {
+    display: none !important;
+  }
+
   body * {
     visibility: hidden !important;
   }

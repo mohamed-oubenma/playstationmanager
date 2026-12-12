@@ -1,11 +1,25 @@
 {
-  "name": "PS Workshop - تسيير ألعاب البلايستيشن",
-  "short_name": "PS Workshop",
+  "name": "LYAZIDI GAMES - تسيير ألعاب البلايستيشن",
+  "short_name": "LYAZIDI GAMES",
   "description": "تطبيق تسيير فلاش وتعمير ألعاب PS4 و PS3 وتتبع تنصيب طلبات الكليان",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0b0f19",
   "theme_color": "#0b0f19",
   "dir": "rtl",
-  "lang": "ar"
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "assets/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
