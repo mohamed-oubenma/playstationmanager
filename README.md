@@ -4,7 +4,7 @@ A browser-based manager for PS3 and PS4 workshop orders, with an Arabic / Morocc
 
 ## Features
 
-- Track customer orders, installation progress, payments in MAD, and delivery status.
+- Track customer orders, installations, removals, payments in MAD, and delivery status.
 - Browse and manage a starter game catalog with storage sizes and drive labels.
 - Prioritize missing games using researched PS3 and PS4 shortlists, with source links and a suggested acquisition order.
 - Recognize games by small local covers beside their names in the catalog, order builder, installation checklist, and tickets.
@@ -22,6 +22,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Open [http://localhost:8000](http://localhost:8000) in a modern browser.
+
+## Game removals
+
+In a new or existing order, enter the free space shown on the console **before** removing games. Switch between **تنصيب ألعاب** for installations and **حذف من بلا الكليان** for removals. You can save either list alone or both together.
+
+The removal picker includes games the shop does not stock. For a missing title, type its name in the search field and use the button below it. Adjust the size on the selected game to match the console. Unknown sizes add no free space to the estimate.
+
+The app tracks the work. Remove each game on the console yourself and check it off separately. The shop catalog stays unchanged. For orders with removals, complete both checklists before marking the order ready or preparing the WhatsApp notification.
 
 ## Data storage
 
@@ -45,5 +53,6 @@ Artwork sources and edition notes are recorded in [`assets/games/sources.json`](
 - `data/recommendations.js`: researched acquisition lists and additional catalog games; see [research notes](docs/recommendation-research.md).
 - `data/game-artwork.js`: local artwork filenames keyed by catalog game IDs.
 - `js/storage.js`: browser persistence, migration, and backups.
+- `js/orders.js`: order progress, storage estimates, game matching, and customer messages.
 - `js/app.js`: interface and application behavior.
 - `manifest.json`: web app metadata.

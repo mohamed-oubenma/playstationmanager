@@ -859,6 +859,14 @@ body[data-theme='light'] .badge-danger { color: #b91c1c; }
   background: var(--surface-hover);
 }
 
+.pending-item[data-task="remove"] {
+  border-inline-start: 4px solid var(--warning);
+}
+
+.pending-item[data-task="remove"] .install-check-btn {
+  border-color: var(--warning);
+}
+
 .install-item.done-item {
   opacity: 0.78;
   background: rgba(16, 185, 129, 0.06);
@@ -1253,6 +1261,53 @@ body[data-theme='light'] .ps3-label { color: #6d28d9; }
   transform: translateX(-18px);
 }
 
+.builder-games-card {
+  min-width: 0;
+}
+
+.builder-games-header,
+.capacity-text {
+  flex-wrap: wrap;
+}
+
+.game-actions {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.game-actions button {
+  flex: 1;
+  font-weight: 700;
+  padding: 9px 4px;
+  background: transparent;
+  color: var(--text-soft);
+  border: 0;
+  border-radius: 9px;
+}
+
+.game-actions [aria-pressed="true"] {
+  background: var(--primary);
+  color: white;
+}
+
+.game-actions [data-game-action="remove"][aria-pressed="true"],
+.removal-row.is-selected .picker-toggle-btn {
+  background: var(--warning);
+  color: #1f1300;
+  border-color: var(--warning);
+}
+
+#removal-hint,
+#add-manual-removal {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .builder-games-controls {
   display: flex;
   gap: 10px;
@@ -1294,6 +1349,36 @@ body[data-theme='light'] .ps3-label { color: #6d28d9; }
   padding: 0;
   color: var(--danger);
   font-weight: 800;
+}
+
+.selected-chip > bdi {
+  min-width: 0;
+}
+
+.selected-chip > span,
+.selected-chip label {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.removal-chip,
+.picker-game-row.removal-row.is-selected {
+  background: var(--warning-bg);
+  border-color: var(--warning);
+}
+
+.removal-chip input {
+  width: 66px;
+  padding: 5px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.picker-game-row.unavailable {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .builder-games-list {
@@ -1362,7 +1447,7 @@ body[data-theme='light'] .ps3-label { color: #6d28d9; }
   font-weight: 700;
 }
 
-.picker-game-row.is-selected .picker-toggle-btn {
+.picker-game-row.is-selected:not(.removal-row) .picker-toggle-btn {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
@@ -1870,6 +1955,14 @@ body[data-theme='light'] .mobile-nav-btn.active {
 }
 
 @media (max-width: 480px) {
+  .game-actions button {
+    font-size: 0.85rem;
+  }
+
+  .selected-chip {
+    border-radius: 12px;
+  }
+
   .catalog-grid {
     grid-template-columns: minmax(0, 1fr);
   }

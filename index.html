@@ -20,13 +20,13 @@
           <img class="brand-logo" src="assets/brand/lyazidi-games.png" alt="LYAZIDI GAMES" width="72" height="72" decoding="async" />
           <div class="brand-text">
             <h1 id="header-shop-name">ورشة فلاش وتعمير البلايستيشن</h1>
-            <p class="brand-sub">تسيير طلبات الكليان، ألعاب PS4 و PS3، ومتابعة التنصيب</p>
+            <p class="brand-sub">تسيير طلبات الكليان، ألعاب PS4 و PS3، ومتابعة التنصيب والحذف</p>
           </div>
         </div>
 
         <nav class="desktop-nav" aria-label="التنقل الرئيسي">
           <button type="button" class="nav-btn active" data-nav="orders">
-            <span>الطلبات والتنصيب</span>
+            <span>الطلبات</span>
             <span class="nav-badge" id="nav-badge-orders">0</span>
           </button>
           <button type="button" class="nav-btn nav-btn-primary" data-nav="builder">
@@ -66,7 +66,7 @@
         <div class="orders-toolbar">
           <div class="filter-pills" id="orders-status-filters">
             <button type="button" class="pill active" data-status-filter="active">النشطة</button>
-            <button type="button" class="pill" data-status-filter="in_progress">قيد التنصيب</button>
+            <button type="button" class="pill" data-status-filter="in_progress">قيد الخدمة</button>
             <button type="button" class="pill" data-status-filter="ready">واجدة للتسليم</button>
             <button type="button" class="pill" data-status-filter="delivered">الأرشيف (تسلمات)</button>
           </div>
@@ -103,7 +103,7 @@
         <div class="view-header">
           <div>
             <h2 id="heading-builder">طلب جديد (كليان جديد)</h2>
-            <p class="view-subtitle">سجّل اسم الكليان، اختار أشمن بلا عندو، وعلم على الألعاب لي بغا يعمر</p>
+            <p class="view-subtitle">سجّل اسم الكليان، اختار أشمن بلا عندو، واختار الألعاب لي بغا يزيد أو يحيد</p>
           </div>
           <button type="button" class="btn btn-ghost hidden" id="btn-builder-cancel-edit">إلغاء التعديل</button>
         </div>
@@ -142,12 +142,12 @@
                 <div class="disk-chips" id="disk-chips"></div>
               </div>
               <div class="form-group">
-                <label for="input-usable-space">المساحة الصافية للتعمير (GB)</label>
+                <label for="input-usable-space">المساحة الخاوية قبل الحذف (GB)</label>
                 <div class="input-with-unit">
-                  <input type="number" id="input-usable-space" min="5" max="4000" step="1" />
+                  <input type="number" id="input-usable-space" min="0" max="4000" step="0.01" />
                   <span class="unit">GB</span>
                 </div>
-                <small class="field-hint">تقدر تبدلها يدوياً إلى كانت البلا ديجا فيها ألعاب وباقية فيها غير مساحة معينة</small>
+                <small class="field-hint">دخل المساحة الخاوية دابا. حجم الألعاب لي غادي تحيد كيتزاد تلقائياً.</small>
               </div>
             </div>
 
@@ -186,27 +186,31 @@
           <!-- Column 2: Game Picker -->
           <div class="card builder-games-card">
             <div class="card-header builder-games-header">
-              <div>
-                <h3>2. اختيار الألعاب (<span id="builder-platform-label">PS4</span>)</h3>
-                <p class="card-sub">الألعاب كتبدل تلقائياً على حساب البلا لي اخترتي</p>
-              </div>
-              <label class="switch-inline" title="إظهار غير الألعاب المتوفرة فالمحل">
+              <h3>2. اختيار الألعاب (<span id="builder-platform-label">PS4</span>)</h3>
+              <label id="builder-availability" class="switch-inline" title="إظهار غير الألعاب المتوفرة فالمحل">
                 <input type="checkbox" id="toggle-builder-available-only" checked />
                 <span class="switch-slider"></span>
                 <span>المتوفرة عندي فقط</span>
               </label>
             </div>
 
+            <div class="game-actions" role="group" aria-label="شنو بغيتي تدير؟">
+              <button type="button" data-game-action="install" aria-pressed="true">تنصيب ألعاب</button>
+              <button type="button" data-game-action="remove" aria-pressed="false">حذف من بلا الكليان</button>
+            </div>
+            <p id="removal-hint" class="card-sub hidden">اختار الألعاب لي بغا الكليان يحيد. إلا ما لقيتيش اللعبة، كتب سميتها وزيدها للحذف. تقدر تصحح الحجم حسب البلا.</p>
+
             <div class="builder-games-controls">
               <div class="search-box">
                 <span class="search-icon">🔍</span>
-                <input type="search" id="builder-games-search" placeholder="قلب على لعبة (مثال: GTA, PES, FIFA, God of War)..." />
+                <input type="search" id="builder-games-search" maxlength="150" aria-label="البحث على لعبة" placeholder="قلب على لعبة (مثال: GTA, PES, FIFA, God of War)..." />
               </div>
               <select id="builder-genre-filter" class="select-input" aria-label="تصفية حسب النوع">
                 <option value="ALL">كل الأنواع</option>
               </select>
             </div>
 
+            <button type="button" id="add-manual-removal" class="btn btn-sm btn-outline hidden"></button>
             <div id="builder-selected-chips" class="selected-chips-bar hidden"></div>
 
             <div id="builder-games-list" class="builder-games-list"></div>
@@ -216,7 +220,7 @@
           <div class="builder-sticky-bar">
             <div class="builder-capacity-wrap">
               <div class="capacity-text">
-                <span>المختارة: <strong id="builder-count">0</strong> لعبة</span>
+                <span>تنصيب: <strong id="builder-count">0</strong> · حذف: <strong id="builder-removal-count">0</strong></span>
                 <span class="capacity-gb" dir="ltr">
                   <strong id="builder-total-gb">0</strong> / <span id="builder-usable-gb">408</span> GB
                 </span>
@@ -224,6 +228,7 @@
               <div class="progress-track">
                 <div class="progress-fill" id="builder-space-bar" style="width: 0%"></div>
               </div>
+              <div class="field-hint hidden" id="builder-removal-space"></div>
               <div class="capacity-warning hidden" id="builder-space-warning">
                 ⚠️ المساحة ديال الألعاب المختارة فاتت المساحة المتوفرة فالبلا!
               </div>
@@ -231,7 +236,7 @@
 
             <div class="builder-submit-actions">
               <button type="submit" class="btn btn-primary btn-lg" id="btn-builder-submit">
-                حفظ الطلب وبدء التنصيب ✓
+                حفظ الطلب ✓
               </button>
             </div>
           </div>
@@ -325,7 +330,7 @@
               <label for="setting-wa-template">قالب رسالة الواتساب للكليان (فاش توجد البلا)</label>
               <textarea id="setting-wa-template" rows="3"></textarea>
               <small class="field-hint">
-                المتغيرات المتاحة: <code dir="ltr">{name}</code> (اسم الكليان)، <code dir="ltr">{console}</code> (نوع البلا)، <code dir="ltr">{totalGames}</code> (عدد الألعاب)
+                المتغيرات المتاحة: <code dir="ltr">{name}</code> (اسم الكليان)، <code dir="ltr">{console}</code> (نوع البلا)، <code dir="ltr">{totalGames}</code> (عدد الألعاب للتنصيب)، <code dir="ltr">{totalRemovals}</code> (عدد الألعاب للحذف)
               </small>
             </div>
             <div class="settings-actions-row">
@@ -488,6 +493,7 @@
   <script src="data/recommendations.js" defer></script>
   <script src="data/game-artwork.js" defer></script>
   <script src="js/storage.js" defer></script>
+  <script src="js/orders.js" defer></script>
   <script src="js/app.js" defer></script>
 </body>
 </html>

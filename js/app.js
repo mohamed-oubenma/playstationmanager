@@ -6,6 +6,7 @@
 
   const DATA = global.PSData;
   const STORAGE = global.PSStorage;
+  const ORDERS = global.PSOrders;
 
   let state = STORAGE.loadState();
 
@@ -24,22 +25,7 @@
     catalogDriveFilter: 'ALL',
     catalogSearch: '',
 
-    builder: {
-      editingOrderId: null,
-      customerName: '',
-      customerPhone: '',
-      consoleModelId: 'ps4-slim',
-      diskNominalGb: 500,
-      usableSpaceGb: 408,
-      serviceType: 'flash_games',
-      consoleNote: '',
-      priceMad: '',
-      paidMad: '',
-      availableOnly: true,
-      search: '',
-      genreFilter: 'ALL',
-      selectedGameIds: []
-    }
+    builder: null
   };
 
   let confirmCallback = null;
@@ -165,36 +151,7 @@
     if (order.status === 'ready') {
       return '<span class="badge badge-success">واجدة للتسليم ✓</span>';
     }
-    return '<span class="badge badge-warning">قيد التنصيب</span>';
-  }
-
-  function getOrderStats(order) {
-    const games = Array.isArray(order.games) ? order.games : [];
-    const total = games.length;
-    let doneCount = 0;
-    let totalGb = 0;
-    let remainingGb = 0;
-
-    games.forEach(function (g) {
-      const sz = Number(g.sizeGb) || 0;
-      totalGb += sz;
-      if (g.installed) {
-        doneCount += 1;
-      } else {
-        remainingGb += sz;
-      }
-    });
-
-    const remainingCount = total - doneCount;
-    const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
-    return {
-      total: total,
-      doneCount: doneCount,
-      remainingCount: remainingCount,
-      totalGb: totalGb,
-      remainingGb: remainingGb,
-      pct: pct
-    };
+    return '<span class="badge badge-warning">قيد الخدمة</span>';
   }
 
   function showToast(message, type) {
@@ -294,7 +251,7 @@
 
         if (q) {
           const model = getConsoleModel(order.consoleModelId);
-          const gamesText = (order.games || [])
+          const gamesText = (order.games || []).concat(order.removals || [])
             .map(function (g) {
               return g.title;
             })
@@ -336,7 +293,7 @@
     state.orders.forEach(function (order) {
       if (order.status === 'in_progress') {
         inProgressCount += 1;
-        totalRemainingGames += getOrderStats(order).remainingCount;
+        totalRemainingGames += ORDERS.stats(order).remainingCount;
       } else if (order.status === 'ready') {
         readyCount += 1;
       } else if (order.status === 'delivered') {
@@ -346,13 +303,13 @@
 
     kpiEl.innerHTML =
       '<div class="kpi-card">' +
-      '  <span class="kpi-label">قيد التنصيب الآن</span>' +
+      '  <span class="kpi-label">قيد الخدمة الآن</span>' +
       '  <strong class="kpi-value kpi-accent-blue">' +
       inProgressCount +
       '</strong>' +
       '</div>' +
       '<div class="kpi-card">' +
-      '  <span class="kpi-label">ألعاب باقية للتنصيب</span>' +
+      '  <span class="kpi-label">ألعاب باقية للخدمة</span>' +
       '  <strong class="kpi-value kpi-accent-amber">' +
       totalRemainingGames +
       '</strong>' +
@@ -379,6 +336,12 @@
 
   function renderOrdersView() {
     renderOrdersKpis();
+    document.querySelectorAll('#orders-status-filters .pill').forEach(function (pill) {
+      pill.classList.toggle('active', pill.dataset.statusFilter === ui.ordersStatusFilter);
+    });
+    document.querySelectorAll('#orders-platform-filters .mini-pill').forEach(function (pill) {
+      pill.classList.toggle('active', pill.dataset.platformFilter === ui.ordersPlatformFilter);
+    });
 
     const filtered = getFilteredOrders();
     const listEl = document.getElementById('orders-list');
@@ -408,7 +371,7 @@
       listEl.innerHTML = filtered
         .map(function (order) {
           const model = getConsoleModel(order.consoleModelId);
-          const stats = getOrderStats(order);
+          const stats = ORDERS.stats(order);
           const isSelected = order.id === ui.selectedOrderId;
           const platBadgeClass = order.platform === 'PS4' ? 'badge-ps4' : 'badge-ps3';
           const needsFlash = order.serviceType !== 'games_only' && !order.flashDone;
@@ -453,7 +416,7 @@
             stats.pct +
             '%"></div></div>' +
             '  <div class="order-card-footer">' +
-            '    <span>تانستالات: <strong>' +
+            '    <span>تكملات: <strong dir="ltr">' +
             stats.doneCount +
             ' / ' +
             stats.total +
@@ -461,10 +424,9 @@
             (stats.remainingCount > 0
               ? '<span class="badge badge-ps4">باقي ' +
                 stats.remainingCount +
-                ' (' +
-                stats.remainingGb +
-                ' GB)</span>'
-              : '<span class="badge badge-success">كلشي تانستالا ✓</span>') +
+                (stats.pendingRemovals.length ? ' • منها للحذف ' + stats.pendingRemovals.length :
+                  ' (' + stats.remainingGb + ' GB)') + '</span>'
+              : '<span class="badge badge-success">كلشي كمل ✓</span>') +
             '  </div>' +
             '</div>'
           );
@@ -473,6 +435,46 @@
     }
 
     renderOrderDetail();
+  }
+
+  function renderChecklistSection(games, removing, done) {
+    if (!games.length) return '';
+    const heading = removing
+      ? (done ? 'تحيدات من بلا الكليان' : 'للحذف من بلا الكليان')
+      : (done ? 'تانستالات' : 'للتنصيب');
+    const action = done ? 'تراجع ↩' : (removing ? 'تحيدات ✓' : 'تانستالات ✓');
+    const bulk = !removing && !done && games.length > 1
+      ? '<button type="button" class="btn btn-sm btn-ghost" data-detail-action="install-all">علّم الكل تانستالا ✓</button>'
+      : '';
+    const rows = games.map(function (g) {
+      const catalogGame = !removing && !done && state.catalog.find(function (c) { return c.id === g.gameId; });
+      const drive = !removing && !done && (g.driveTag || (catalogGame && catalogGame.driveTag));
+      const buttonClass = done ? 'btn-ghost' : (removing ? 'btn-warning' : 'btn-primary');
+      return (
+        '<div class="install-item ' + (done ? 'done-item' : 'pending-item') +
+        '" data-toggle-game="' + escapeHtml(g.gameId) + '" data-task="' + (removing ? 'remove' : 'install') + '">' +
+        '  <div class="install-item-main">' +
+        '    <button type="button" class="install-check-btn' + (done ? ' checked' : '') +
+        '" aria-label="' + action + ' ' + escapeHtml(g.title) + '">✓</button>' +
+        renderGameCover(g, 'small') +
+        '    <div class="install-game-info">' +
+        '      <div class="install-game-title" dir="auto">' + escapeHtml(g.title) + '</div>' +
+        '      <div class="install-game-meta">' +
+        (g.sizeGb ? '<span dir="ltr">' + formatSize(g.sizeGb) + '</span>' : 'الحجم غير معروف') +
+        (drive ? '<span class="badge badge-muted">📁 ' + escapeHtml(drive) + '</span>' : '') +
+        '      </div>' +
+        '    </div>' +
+        '  </div>' +
+        '  <button type="button" class="btn btn-sm ' + buttonClass + '">' + action + '</button>' +
+        '</div>'
+      );
+    });
+    return (
+      '<div class="install-section">' +
+      '  <div class="install-section-header"><h4>' + heading + ' (' + games.length + ')</h4>' + bulk + '</div>' +
+      '  <div class="checklist-items">' + rows.join('') + '</div>' +
+      '</div>'
+    );
   }
 
   function renderOrderDetail() {
@@ -487,19 +489,16 @@
       detailEl.innerHTML =
         '<div class="detail-empty">' +
         '  <div class="detail-empty-icon">👈</div>' +
-        '  <p>اختار شي طلب من القائمة باش تبدا تعلم على الألعاب لي تانستالات وتشوف شحال باقي.</p>' +
+        '  <p>اختار شي طلب باش تتابع التنصيب والحذف.</p>' +
         '</div>';
       return;
     }
 
     const model = getConsoleModel(order.consoleModelId);
-    const stats = getOrderStats(order);
-    const pendingGames = (order.games || []).filter(function (g) {
-      return !g.installed;
-    });
-    const doneGames = (order.games || []).filter(function (g) {
-      return g.installed;
-    });
+    const stats = ORDERS.stats(order);
+    const removals = order.removals || [];
+    const doneGames = (order.games || []).filter(function (g) { return g.installed; });
+    const doneRemovals = removals.filter(function (g) { return g.removed; });
 
     const platBadgeClass = order.platform === 'PS4' ? 'badge-ps4' : 'badge-ps3';
     const price = Number(order.priceMad) || 0;
@@ -528,89 +527,14 @@
         '</div>';
     }
 
-    let pendingSectionHtml = '';
-    if (pendingGames.length === 0) {
-      const canMarkReady = order.status === 'in_progress';
-      pendingSectionHtml =
-        '<div class="all-installed-banner">' +
-        '  <h4>🎉 تبارك الله! جميع الألعاب تانستالات (0 باقي)</h4>' +
-        '  <p class="card-sub">تحيدو كاملين من لائحة الانتظار وتقدر تسلم البلا للكليان.</p>' +
-        (canMarkReady
-          ? '<button type="button" class="btn btn-success" style="margin-top:10px" data-detail-action="mark-ready">تحديد الطلب كـ (واجد للتسليم) ✓</button>'
-          : '') +
-        '</div>';
-    } else {
-      pendingSectionHtml =
-        '<div class="checklist-items">' +
-        pendingGames
-          .map(function (g) {
-            const catItem = state.catalog.find(function (c) {
-              return c.id === g.gameId;
-            });
-            const driveTag = g.driveTag || (catItem && catItem.driveTag) || '';
-            return (
-              '<div class="install-item pending-item" data-toggle-game="' +
-              escapeHtml(g.gameId) +
-              '">' +
-              '  <div class="install-item-main">' +
-              '    <button type="button" class="install-check-btn" title="اضغط باش تسجل أنها تانستالات">✓</button>' +
-              renderGameCover(g, 'small') +
-              '    <div class="install-game-info">' +
-              '      <div class="install-game-title" dir="ltr">' +
-              escapeHtml(g.title) +
-              '</div>' +
-              '      <div class="install-game-meta">' +
-              '        <span dir="ltr">' +
-              formatSize(g.sizeGb) +
-              '</span>' +
-              (driveTag ? '<span class="badge badge-muted">📁 ' + escapeHtml(driveTag) + '</span>' : '') +
-              '      </div>' +
-              '    </div>' +
-              '  </div>' +
-              '  <button type="button" class="btn btn-sm btn-primary">تانستالات ✓</button>' +
-              '</div>'
-            );
-          })
-          .join('') +
-        '</div>';
-    }
-
-    let doneSectionHtml = '';
-    if (doneGames.length > 0) {
-      doneSectionHtml =
-        '<div class="install-section">' +
-        '  <div class="install-section-header">' +
-        '    <h4>✅ تانستالات وتحيدات من الحساب (' +
-        doneGames.length +
-        ')</h4>' +
-        '  </div>' +
-        '  <div class="checklist-items">' +
-        doneGames
-          .map(function (g) {
-            return (
-              '<div class="install-item done-item" data-toggle-game="' +
-              escapeHtml(g.gameId) +
-              '">' +
-              '  <div class="install-item-main">' +
-              '    <button type="button" class="install-check-btn checked" title="إرجاع للباقي">✓</button>' +
-              renderGameCover(g, 'small') +
-              '    <div class="install-game-info">' +
-              '      <div class="install-game-title" dir="ltr">' +
-              escapeHtml(g.title) +
-              '</div>' +
-              '      <div class="install-game-meta"><span dir="ltr">' +
-              formatSize(g.sizeGb) +
-              '</span></div>' +
-              '    </div>' +
-              '  </div>' +
-              '  <button type="button" class="btn btn-sm btn-ghost">إرجاع ↩</button>' +
-              '</div>'
-            );
-          })
-          .join('') +
-        '  </div>' +
-        '</div>';
-    }
+    const checklist =
+      renderChecklistSection(stats.pendingRemovals, true, false) +
+      renderChecklistSection(stats.pendingGames, false, false) +
+      (stats.remainingCount === 0
+        ? '<div class="all-installed-banner"><h4>✓ كملتي الخدمة على جميع الألعاب</h4></div>'
+        : '') +
+      renderChecklistSection(doneRemovals, true, true) +
+      renderChecklistSection(doneGames, false, true);
 
     let statusActionsHtml = '';
     if (order.status === 'in_progress') {
@@ -619,7 +543,7 @@
     } else if (order.status === 'ready') {
       statusActionsHtml =
         '<button type="button" class="btn btn-success" data-detail-action="mark-delivered">تسليم للكليان (أرشفة) 📦</button>' +
-        '<button type="button" class="btn btn-ghost" data-detail-action="reopen">إرجاع لقيد التنصيب</button>';
+        '<button type="button" class="btn btn-ghost" data-detail-action="reopen">إرجاع لقيد الخدمة</button>';
     } else {
       statusActionsHtml =
         '<button type="button" class="btn btn-ghost" data-detail-action="reopen">إعادة فتح الطلب</button>';
@@ -646,8 +570,8 @@
       '</span>' +
       '      <span>الهارد: <strong dir="ltr">' +
       order.diskNominalGb +
-      ' GB</strong> (متاح <span dir="ltr">' +
-      order.usableSpaceGb +
+      ' GB</strong> (' + (removals.length ? 'متاح بعد الحذف تقريباً' : 'متاح') + ' <span dir="ltr">' +
+      ORDERS.capacity(order).available +
       ' GB</span>)</span>' +
       (order.customerPhone
         ? '<span dir="ltr">📞 ' + escapeHtml(order.customerPhone) + '</span>'
@@ -665,23 +589,23 @@
       '<div class="install-counters">' +
       '  <div class="counter-tile highlight-remaining">' +
       '    <div class="counter-num">' +
-      stats.remainingCount +
+      stats.pendingGames.length +
       '</div>' +
-      '    <div class="counter-label">باقي للتنصيب</div>' +
+      '    <div class="counter-label">باقي للتنصيب<br><bdi dir="ltr">' + formatSize(stats.remainingGb) + '</bdi></div>' +
       '  </div>' +
       '  <div class="counter-tile">' +
-      '    <div class="counter-num" dir="ltr">' +
-      stats.remainingGb +
-      ' GB</div>' +
-      '    <div class="counter-label">الحجم لي باقي</div>' +
+      '    <div class="counter-num">' +
+      stats.pendingRemovals.length +
+      '</div>' +
+      '    <div class="counter-label">باقي للحذف<br><bdi dir="ltr">' + removalSizeLabel(stats.pendingRemovals) + '</bdi></div>' +
       '  </div>' +
       '  <div class="counter-tile highlight-done">' +
-      '    <div class="counter-num">' +
+      '    <div class="counter-num" dir="ltr">' +
       stats.doneCount +
       ' / ' +
       stats.total +
       '</div>' +
-      '    <div class="counter-label">تانستالات (' +
+      '    <div class="counter-label">تكملات (' +
       stats.pct +
       '%)</div>' +
       '  </div>' +
@@ -693,18 +617,7 @@
       stats.pct +
       '%"></div>' +
       '</div>' +
-      '<div class="install-section">' +
-      '  <div class="install-section-header">' +
-      '    <h4>⏳ مازال ما تانستالاتش (' +
-      pendingGames.length +
-      ')</h4>' +
-      (pendingGames.length > 1
-        ? '<button type="button" class="btn btn-sm btn-ghost" data-detail-action="install-all">علّم الكل تانستالا ✓</button>'
-        : '') +
-      '  </div>' +
-      pendingSectionHtml +
-      '</div>' +
-      doneSectionHtml +
+      checklist +
       (price > 0 || paid > 0
         ? '<div class="payment-summary-box">' +
           '  <span>💰 الثمن الإجمالي: <strong>' +
@@ -758,6 +671,12 @@
       return;
     }
 
+    if ((action === 'mark-ready' || action === 'mark-delivered' || action === 'whatsapp') &&
+        (order.removals || []).length && ORDERS.stats(order).remainingCount) {
+      showToast('كمّل الحذف والتنصيب قبل ما تسجّل الطلب واجد أو تخبر الكليان', 'warning');
+      return;
+    }
+
     if (action === 'mark-ready') {
       order.status = 'ready';
       order.updatedAt = new Date().toISOString();
@@ -778,7 +697,7 @@
       order.status = 'in_progress';
       order.updatedAt = new Date().toISOString();
       persistAndRender();
-      showToast('تم إرجاع الطلب لقائمة قيد التنصيب');
+      showToast('تم إرجاع الطلب لقائمة قيد الخدمة');
       return;
     }
 
@@ -815,28 +734,23 @@
     }
   }
 
-  function toggleOrderGameInstalled(gameId) {
-    const order = state.orders.find(function (o) {
-      return o.id === ui.selectedOrderId;
-    });
+  function toggleOrderGame(gameId, removing) {
+    const order = state.orders.find(function (o) { return o.id === ui.selectedOrderId; });
     if (!order) return;
-
-    const target = (order.games || []).find(function (g) {
-      return g.gameId === gameId;
-    });
+    const list = removing ? order.removals : order.games;
+    const target = list.find(function (g) { return g.gameId === gameId; });
     if (!target) return;
 
-    target.installed = !target.installed;
+    const flag = removing ? 'removed' : 'installed';
+    target[flag] = !target[flag];
+    if (!target[flag] && (order.removals || []).length) order.status = 'in_progress';
     order.updatedAt = new Date().toISOString();
     persistAndRender();
 
-    const stats = getOrderStats(order);
-    if (target.installed) {
-      if (stats.remainingCount === 0) {
-        showToast('🎉 تبارك الله! كملتي آخر لعبة — ما بقى والو فالحساب', 'success');
-      } else {
-        showToast('✓ تحيدات من الحساب (باقي ' + stats.remainingCount + ' ألعاب)', 'success');
-      }
+    const remaining = ORDERS.stats(order).remainingCount;
+    if (target[flag]) {
+      const action = removing ? 'تسجّل الحذف' : 'تسجّل التنصيب';
+      showToast('✓ ' + action + ' (باقي ' + remaining + ')', 'success');
     } else {
       showToast('↩ رجعات لقائمة الألعاب لي باقية');
     }
@@ -845,10 +759,7 @@
   function sendWhatsAppMessage(order) {
     const model = getConsoleModel(order.consoleModelId);
     const tpl = state.settings.whatsappTemplate || STORAGE.DEFAULT_SETTINGS.whatsappTemplate;
-    const msg = tpl
-      .replace(/\{name\}/g, order.customerName)
-      .replace(/\{console\}/g, model.name + ' ' + order.diskNominalGb + 'GB')
-      .replace(/\{totalGames\}/g, String((order.games || []).length));
+    const msg = ORDERS.message(order, tpl, model.name);
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(msg).catch(function () {});
@@ -868,9 +779,26 @@
     }
   }
 
+  function removalSizeLabel(games) {
+    const known = formatSize(ORDERS.sizeOf(games));
+    return games.some(function (g) { return !g.sizeGb; }) ? known + ' + ?' : known;
+  }
+
+  function ticketGames(games, removing) {
+    if (!games || !games.length) return '';
+    const title = removing ? 'للحذف من بلا الكليان' : 'للتنصيب';
+    const size = removing ? removalSizeLabel(games) : formatSize(ORDERS.sizeOf(games));
+    return '<strong>' + title + ' (' + games.length + ' — <bdi dir="ltr">' + size + '</bdi>)</strong>' +
+      '<ol class="ticket-games-ol">' + games.map(function (g) {
+        const done = removing ? g.removed : g.installed;
+        return '<li>' + (done ? '☑ ' : '☐ ') + renderGameCover(g, 'chip') +
+          '<bdi>' + escapeHtml(g.title) + '</bdi>' +
+          (g.sizeGb ? ' <span dir="ltr">(' + formatSize(g.sizeGb) + ')</span>' : '') + '</li>';
+      }).join('') + '</ol>';
+  }
+
   function openPrintTicket(order) {
     const model = getConsoleModel(order.consoleModelId);
-    const stats = getOrderStats(order);
     const price = Number(order.priceMad) || 0;
     const paid = Number(order.paidMad) || 0;
     const rem = Math.max(0, price - paid);
@@ -903,27 +831,8 @@
         ? '<div><strong>ملاحظة:</strong> ' + escapeHtml(order.consoleNote) + '</div>'
         : '') +
       '  </div>' +
-      '  <strong>الألعاب المختارة (' +
-      stats.total +
-      ' — ' +
-      stats.totalGb +
-      ' GB):</strong>' +
-      '  <ol class="ticket-games-ol">' +
-      (order.games || [])
-        .map(function (g) {
-          return (
-            '<li>' +
-            (g.installed ? '☑ ' : '☐ ') +
-            renderGameCover(g, 'chip') +
-            '<span dir="ltr">' +
-            escapeHtml(g.title) +
-            ' (' +
-            g.sizeGb +
-            ' GB)</span></li>'
-          );
-        })
-        .join('') +
-      '  </ol>' +
+      ticketGames(order.removals, true) +
+      ticketGames(order.games, false) +
       (price > 0
         ? '<div style="border-top:1px solid #d1d5db;padding-top:8px;font-size:0.88rem">' +
           'الثمن: <strong>' +
@@ -957,7 +866,9 @@
       availableOnly: true,
       search: '',
       genreFilter: 'ALL',
-      selectedGameIds: []
+      gameAction: 'install',
+      games: [],
+      removals: []
     };
   }
 
@@ -968,7 +879,7 @@
       customerPhone: order.customerPhone || '',
       consoleModelId: order.consoleModelId || 'ps4-slim',
       diskNominalGb: order.diskNominalGb || 500,
-      usableSpaceGb: order.usableSpaceGb || 408,
+      usableSpaceGb: order.usableSpaceGb ?? 408,
       serviceType: order.serviceType || 'flash_games',
       consoleNote: order.consoleNote || '',
       priceMad: order.priceMad ? String(order.priceMad) : '',
@@ -976,9 +887,9 @@
       availableOnly: true,
       search: '',
       genreFilter: 'ALL',
-      selectedGameIds: (order.games || []).map(function (g) {
-        return g.gameId;
-      })
+      gameAction: (order.games || []).length ? 'install' : 'remove',
+      games: (order.games || []).map(function (g) { return { ...g }; }),
+      removals: (order.removals || []).map(function (g) { return { ...g }; })
     };
     switchView('builder');
   }
@@ -1002,7 +913,7 @@
     document.getElementById('btn-builder-cancel-edit').classList.toggle('hidden', !isEditing);
     document.getElementById('btn-builder-submit').textContent = isEditing
       ? 'حفظ التعديلات ✓'
-      : 'حفظ الطلب وبدء التنصيب ✓';
+      : 'حفظ الطلب ✓';
   }
 
   function renderBuilder() {
@@ -1067,45 +978,51 @@
     renderBuilderCapacity();
   }
 
+  function renderPickedGames(games, removing) {
+    return games.map(function (g) {
+      const title = escapeHtml(g.title);
+      const size = removing
+        ? '<label dir="ltr"><input type="number" min="0" step="0.01" placeholder="?" data-removal-size="' +
+          escapeHtml(g.gameId) + '" aria-label="حجم ' + title + ' بالجيغا" value="' +
+          (Number(g.sizeGb) || '') + '"> GB</label>'
+        : '<span dir="ltr">' + formatSize(g.sizeGb) + '</span>';
+      return (
+        '<span class="selected-chip' + (removing ? ' removal-chip' : '') + '">' +
+        '<span>' + (removing ? 'حذف' : 'تنصيب') + '</span>' + renderGameCover(g, 'chip') +
+        '<bdi>' + title + '</bdi>' + size +
+        '<button type="button" data-remove-picked="' + escapeHtml(g.gameId) +
+        '" aria-label="إلغاء اختيار ' + title + '">✕</button></span>'
+      );
+    }).join('');
+  }
+
   function renderBuilderGamesList() {
     const b = ui.builder;
     const model = getConsoleModel(b.consoleModelId);
     const q = b.search.trim().toLowerCase();
 
-    // Selected chips bar
+    const removing = b.gameAction === 'remove';
+    const selected = removing ? b.removals : b.games;
+    const opposite = removing ? b.games : b.removals;
+    document.querySelectorAll('[data-game-action]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.gameAction === b.gameAction));
+    });
+    document.getElementById('builder-availability').classList.toggle('hidden', removing);
+    document.getElementById('removal-hint').classList.toggle('hidden', !removing);
+    const manual = document.getElementById('add-manual-removal');
+    const exactMatch = removing && q && state.catalog.some(function (g) {
+      return g.platform === model.platform && g.title.trim().toLowerCase() === q;
+    });
+    manual.classList.toggle('hidden', !removing || !q || exactMatch);
+    manual.textContent = '+ زيد «' + b.search.trim() + '» للحذف من خارج المكتبة';
+
     const chipsBar = document.getElementById('builder-selected-chips');
-    if (b.selectedGameIds.length === 0) {
-      chipsBar.classList.add('hidden');
-      chipsBar.innerHTML = '';
-    } else {
-      chipsBar.classList.remove('hidden');
-      chipsBar.innerHTML = b.selectedGameIds
-        .map(function (gid) {
-          const g = state.catalog.find(function (item) {
-            return item.id === gid;
-          });
-          if (!g) return '';
-          return (
-            '<span class="selected-chip">' +
-            renderGameCover(g, 'chip') +
-            '<span dir="ltr">' +
-            escapeHtml(g.title) +
-            ' (' +
-            g.sizeGb +
-            'G)</span>' +
-            '<button type="button" data-remove-picked="' +
-            escapeHtml(g.id) +
-            '" aria-label="إزالة">✕</button>' +
-            '</span>'
-          );
-        })
-        .join('');
-    }
+    chipsBar.classList.toggle('hidden', !b.games.length && !b.removals.length);
+    chipsBar.innerHTML = renderPickedGames(b.games, false) + renderPickedGames(b.removals, true);
 
     const games = state.catalog.filter(function (g) {
       if (g.platform !== model.platform) return false;
-      const isPicked = b.selectedGameIds.indexOf(g.id) !== -1;
-      if (b.availableOnly && !g.available && !isPicked) return false;
+      if (!removing && b.availableOnly && !g.available && !ORDERS.hasGame(selected, g)) return false;
       if (b.genreFilter !== 'ALL' && g.genre !== b.genreFilter) return false;
       if (q) {
         const hay = (g.title + ' ' + (g.aliases || '') + ' ' + g.genre).toLowerCase();
@@ -1119,7 +1036,7 @@
       const totalAvailForPlat = state.catalog.filter(function (g) {
         return g.platform === model.platform && g.available;
       }).length;
-      if (b.availableOnly && totalAvailForPlat === 0) {
+      if (!removing && b.availableOnly && totalAvailForPlat === 0) {
         listEl.innerHTML =
           '<div class="detail-empty" style="padding:24px">' +
           '  <p>مازال ما علمتيش على الألعاب المتوفرة عندك لـ ' +
@@ -1139,13 +1056,14 @@
 
     listEl.innerHTML = games
       .map(function (g) {
-        const picked = b.selectedGameIds.indexOf(g.id) !== -1;
+        const picked = selected.some(function (item) { return item.gameId === g.id; });
+        const conflict = ORDERS.hasGame(opposite, g);
+        const label = conflict ? (removing ? 'للتنصيب ✓' : 'للحذف ✓')
+          : picked ? 'مختارة ✓' : removing ? 'للحذف' : '+ زيد';
         return (
           '<div class="picker-game-row ' +
-          (picked ? 'is-selected' : '') +
-          '" data-pick-game="' +
-          escapeHtml(g.id) +
-          '">' +
+          (removing ? 'removal-row ' : '') + (picked ? 'is-selected' : '') +
+          (conflict ? ' unavailable">' : '" data-pick-game="' + escapeHtml(g.id) + '">') +
           renderGameCover(g) +
           '  <div class="picker-game-info">' +
           '    <div class="picker-game-title" dir="ltr">' +
@@ -1158,13 +1076,13 @@
           '      <span dir="ltr"><strong>' +
           formatSize(g.sizeGb) +
           '</strong></span>' +
-          (g.driveTag ? '<span>📁 ' + escapeHtml(g.driveTag) + '</span>' : '') +
-          (!g.available ? '<span class="badge badge-muted">غير مفعلة عندي</span>' : '') +
+          (!removing && g.driveTag ? '<span>📁 ' + escapeHtml(g.driveTag) + '</span>' : '') +
+          (!removing && !g.available ? '<span class="badge badge-muted">غير مفعلة عندي</span>' : '') +
           '    </div>' +
           '  </div>' +
           '  <div class="picker-game-action">' +
-          '    <button type="button" class="picker-toggle-btn">' +
-          (picked ? 'مختارة ✓' : '+ زيد') +
+          '    <button type="button" class="picker-toggle-btn" aria-pressed="' + picked + '"' +
+          (conflict ? ' disabled' : '') + '>' + label +
           '</button>' +
           '  </div>' +
           '</div>'
@@ -1173,20 +1091,45 @@
       .join('');
   }
 
+  function toggleBuilderGame(game) {
+    const b = ui.builder;
+    const removing = b.gameAction === 'remove';
+    const selected = removing ? b.removals : b.games;
+    const index = selected.findIndex(function (g) { return g.gameId === game.id; });
+    if (index !== -1) {
+      selected.splice(index, 1);
+    } else if (ORDERS.hasGame(b.games, game) || ORDERS.hasGame(b.removals, game)) {
+      renderBuilderGamesList();
+      showToast('هاد اللعبة راه مختارة فهاد الطلب', 'warning');
+      return;
+    } else {
+      // Re-selecting an existing task during an edit preserves its progress and size.
+      const original = state.orders.find(function (o) { return o.id === b.editingOrderId; });
+      const tasks = original && (removing ? original.removals : original.games);
+      const saved = tasks && tasks.find(function (g) { return g.gameId === game.id; });
+      const item = { gameId: game.id, title: game.title, sizeGb: Number(game.sizeGb) || 0 };
+      const task = removing ? { removed: false } : { driveTag: game.driveTag || '', installed: false };
+      selected.push({ ...item, ...task, ...saved });
+    }
+    renderBuilderGamesList();
+    renderBuilderCapacity();
+  }
+
   function renderBuilderCapacity() {
     const b = ui.builder;
-    let totalGb = 0;
-    b.selectedGameIds.forEach(function (gid) {
-      const g = state.catalog.find(function (item) {
-        return item.id === gid;
-      });
-      if (g) totalGb += Number(g.sizeGb) || 0;
-    });
+    const model = getConsoleModel(b.consoleModelId);
+    const capacity = ORDERS.capacity({ ...b, platform: model.platform });
+    const totalGb = capacity.required;
+    const usable = capacity.available;
+    const pct = totalGb > usable ? 100 : usable ? Math.round(totalGb / usable * 100) : 0;
 
-    const usable = Math.max(1, Number(b.usableSpaceGb) || 1);
-    const pct = Math.min(100, Math.round((totalGb / usable) * 100));
-
-    document.getElementById('builder-count').textContent = b.selectedGameIds.length;
+    document.getElementById('builder-count').textContent = b.games.length;
+    document.getElementById('builder-removal-count').textContent = b.removals.length;
+    const info = document.getElementById('builder-removal-space');
+    info.classList.toggle('hidden', !b.removals.length);
+    info.textContent = 'حجم الحذف: ' + formatSize(capacity.reclaimed) +
+      ' · المتاح تقريباً: ' + formatSize(usable) +
+      (b.removals.some(function (g) { return !g.sizeGb; }) ? ' (بلا الأحجام المجهولة)' : '');
     document.getElementById('builder-total-gb').textContent = totalGb;
     document.getElementById('builder-usable-gb').textContent = usable;
 
@@ -1195,7 +1138,7 @@
     bar.classList.remove('done', 'warn', 'over');
     if (totalGb > usable) {
       bar.classList.add('over');
-    } else if (totalGb / usable >= 0.88) {
+    } else if (usable && totalGb / usable >= 0.88) {
       bar.classList.add('warn');
     } else if (totalGb > 0) {
       bar.classList.add('done');
@@ -1209,7 +1152,7 @@
     const b = ui.builder;
     b.customerName = document.getElementById('input-customer-name').value.trim();
     b.customerPhone = document.getElementById('input-customer-phone').value.trim();
-    b.usableSpaceGb = Number(document.getElementById('input-usable-space').value) || 400;
+    b.usableSpaceGb = Math.max(0, Number(document.getElementById('input-usable-space').value));
     b.consoleNote = document.getElementById('input-console-note').value.trim();
     b.priceMad = document.getElementById('input-price-mad').value;
     b.paidMad = document.getElementById('input-paid-mad').value;
@@ -1220,65 +1163,24 @@
       return;
     }
 
-    if (b.selectedGameIds.length === 0) {
-      showToast('اختار لعبة واحدة على الأقل لي بغا الكليان', 'warning');
+    if (!b.games.length && !b.removals.length) {
+      showToast('اختار لعبة واحدة على الأقل للتنصيب أو للحذف', 'warning');
       return;
     }
 
     const model = getConsoleModel(b.consoleModelId);
     const nowIso = new Date().toISOString();
 
-    if (b.editingOrderId) {
-      const existing = state.orders.find(function (o) {
-        return o.id === b.editingOrderId;
-      });
-      if (existing) {
-        const installedByGameId = {};
-        (existing.games || []).forEach(function (g) {
-          installedByGameId[g.gameId] = Boolean(g.installed);
-        });
-
-        existing.customerName = b.customerName;
-        existing.customerPhone = b.customerPhone;
-        existing.consoleModelId = model.id;
-        existing.platform = model.platform;
-        existing.diskNominalGb = b.diskNominalGb;
-        existing.usableSpaceGb = b.usableSpaceGb;
-        existing.serviceType = b.serviceType;
-        if (b.serviceType === 'games_only') existing.flashDone = true;
-        existing.consoleNote = b.consoleNote;
-        existing.priceMad = Number(b.priceMad) || 0;
-        existing.paidMad = Number(b.paidMad) || 0;
-        existing.games = b.selectedGameIds.map(function (gid) {
-          const catGame = state.catalog.find(function (item) {
-            return item.id === gid;
-          });
-          return {
-            gameId: gid,
-            title: catGame ? catGame.title : gid,
-            sizeGb: catGame ? Number(catGame.sizeGb) || 0 : 0,
-            driveTag: catGame ? catGame.driveTag || '' : '',
-            installed: Boolean(installedByGameId[gid])
-          };
-        });
-        existing.updatedAt = nowIso;
-
-        ui.selectedOrderId = existing.id;
-        ui.mobileDetailOpen = true;
-        resetBuilder();
-        persistAndRender();
-        switchView('orders');
-        showToast('✓ تم تعديل الطلب #' + existing.ticketNumber + ' بنجاح', 'success');
-        return;
-      }
-    }
-
-    const ticketNum = state.nextTicketNumber;
-    state.nextTicketNumber += 1;
-
-    const newOrder = {
+    const existing = state.orders.find(function (o) { return o.id === b.editingOrderId; });
+    const order = existing || {
       id: 'ord_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      ticketNumber: ticketNum,
+      ticketNumber: state.nextTicketNumber++,
+      status: 'in_progress',
+      isDemo: false,
+      createdAt: nowIso
+    };
+
+    Object.assign(order, {
       customerName: b.customerName,
       customerPhone: b.customerPhone,
       consoleModelId: model.id,
@@ -1286,37 +1188,27 @@
       diskNominalGb: b.diskNominalGb,
       usableSpaceGb: b.usableSpaceGb,
       serviceType: b.serviceType,
-      flashDone: b.serviceType === 'games_only',
+      flashDone: b.serviceType === 'games_only' || Boolean(order.flashDone),
       consoleNote: b.consoleNote,
       priceMad: Number(b.priceMad) || 0,
       paidMad: Number(b.paidMad) || 0,
-      games: b.selectedGameIds.map(function (gid) {
-        const catGame = state.catalog.find(function (item) {
-          return item.id === gid;
-        });
-        return {
-          gameId: gid,
-          title: catGame ? catGame.title : gid,
-          sizeGb: catGame ? Number(catGame.sizeGb) || 0 : 0,
-          driveTag: catGame ? catGame.driveTag || '' : '',
-          installed: false
-        };
-      }),
-      status: 'in_progress',
-      isDemo: false,
-      createdAt: nowIso,
+      games: b.games,
+      removals: b.removals,
       updatedAt: nowIso
-    };
+    });
 
-    state.orders.unshift(newOrder);
-    ui.ordersStatusFilter = 'active';
+    if (!existing) state.orders.unshift(order);
+    if (order.removals.length && ORDERS.stats(order).remainingCount) order.status = 'in_progress';
+    ui.ordersStatusFilter = order.status === 'delivered' ? 'delivered' : 'active';
     ui.ordersPlatformFilter = 'ALL';
-    ui.selectedOrderId = newOrder.id;
+    ui.ordersSearch = '';
+    document.getElementById('orders-search').value = '';
+    ui.selectedOrderId = order.id;
     ui.mobileDetailOpen = true;
     resetBuilder();
     persistAndRender();
     switchView('orders');
-    showToast('✓ تسجّل طلب #' + ticketNum + ' — تقدر تبدا التنصيب دابا!', 'success');
+    showToast((existing ? '✓ تم تعديل الطلب #' : '✓ تسجّل طلب #') + order.ticketNumber, 'success');
   }
 
   // ==================== VIEW 3: CATALOG ====================
@@ -1628,9 +1520,6 @@
       const statusPill = e.target.closest('#orders-status-filters [data-status-filter]');
       if (statusPill) {
         ui.ordersStatusFilter = statusPill.getAttribute('data-status-filter');
-        document.querySelectorAll('#orders-status-filters .pill').forEach(function (p) {
-          p.classList.toggle('active', p === statusPill);
-        });
         ui.mobileDetailOpen = false;
         renderOrdersView();
         return;
@@ -1640,9 +1529,6 @@
       const platPill = e.target.closest('#orders-platform-filters [data-platform-filter]');
       if (platPill) {
         ui.ordersPlatformFilter = platPill.getAttribute('data-platform-filter');
-        document.querySelectorAll('#orders-platform-filters .mini-pill').forEach(function (p) {
-          p.classList.toggle('active', p === platPill);
-        });
         renderOrdersView();
         return;
       }
@@ -1663,10 +1549,10 @@
         return;
       }
 
-      // Toggle game installed inside order checklist
+      // Record or undo one installation or removal
       const toggleGameRow = e.target.closest('[data-toggle-game]');
       if (toggleGameRow) {
-        toggleOrderGameInstalled(toggleGameRow.getAttribute('data-toggle-game'));
+        toggleOrderGame(toggleGameRow.dataset.toggleGame, toggleGameRow.dataset.task === 'remove');
         return;
       }
 
@@ -1698,7 +1584,8 @@
         ui.builder.diskNominalGb = nextModel.defaultDiskGb;
         ui.builder.usableSpaceGb = DATA.getUsableDiskGb(nextModel.defaultDiskGb, nextModel.platform);
         if (nextModel.platform !== prevModel.platform) {
-          ui.builder.selectedGameIds = [];
+          ui.builder.games = [];
+          ui.builder.removals = [];
         }
         renderBuilder();
         return;
@@ -1726,28 +1613,29 @@
         return;
       }
 
-      // Builder: pick/unpick game
-      const pickRow = e.target.closest('[data-pick-game]');
-      if (pickRow) {
-        const gid = pickRow.getAttribute('data-pick-game');
-        const idx = ui.builder.selectedGameIds.indexOf(gid);
-        if (idx === -1) {
-          ui.builder.selectedGameIds.push(gid);
-        } else {
-          ui.builder.selectedGameIds.splice(idx, 1);
-        }
+      const gameAction = e.target.closest('[data-game-action]');
+      if (gameAction) {
+        ui.builder.gameAction = gameAction.dataset.gameAction;
+        ui.builder.search = '';
+        ui.builder.genreFilter = 'ALL';
+        syncBuilderInputsFromState();
         renderBuilderGamesList();
-        renderBuilderCapacity();
+        document.getElementById('builder-games-list').scrollTop = 0;
         return;
       }
 
-      // Builder: remove picked chip
+      const pickRow = e.target.closest('[data-pick-game]');
+      if (pickRow) {
+        const game = state.catalog.find(function (g) { return g.id === pickRow.dataset.pickGame; });
+        toggleBuilderGame(game);
+        return;
+      }
+
       const removeChip = e.target.closest('[data-remove-picked]');
       if (removeChip) {
-        const gid = removeChip.getAttribute('data-remove-picked');
-        ui.builder.selectedGameIds = ui.builder.selectedGameIds.filter(function (id) {
-          return id !== gid;
-        });
+        const gid = removeChip.dataset.removePicked;
+        ui.builder.games = ui.builder.games.filter(function (g) { return g.gameId !== gid; });
+        ui.builder.removals = ui.builder.removals.filter(function (g) { return g.gameId !== gid; });
         renderBuilderGamesList();
         renderBuilderCapacity();
         return;
@@ -1825,6 +1713,24 @@
     document.getElementById('orders-search').addEventListener('input', function (e) {
       ui.ordersSearch = e.target.value;
       renderOrdersView();
+    });
+
+    document.getElementById('add-manual-removal').addEventListener('click', function () {
+      const title = ui.builder.search.trim();
+      if (!title || ui.builder.gameAction !== 'remove') return;
+      ui.builder.search = '';
+      document.getElementById('builder-games-search').value = '';
+      toggleBuilderGame({ id: 'manual_' + Date.now(), title: title });
+    });
+    document.getElementById('builder-selected-chips').addEventListener('input', function (e) {
+      const id = e.target.dataset.removalSize;
+      if (!id) return;
+      const game = ui.builder.removals.find(function (g) { return g.gameId === id; });
+      game.sizeGb = Math.max(0, Number(e.target.value));
+      renderBuilderCapacity();
+    });
+    document.getElementById('builder-games-search').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
     });
 
     // Builder inputs
