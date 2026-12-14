@@ -24,6 +24,22 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open [http://localhost:8000](http://localhost:8000) in a modern browser.
 
+## GitHub Pages deployment
+
+The workflow in `.github/workflows/deploy-pages.yml` publishes the app on every
+push to `main` (or via **Actions → Deploy to GitHub Pages → Run workflow**).
+One-time setup: in **Settings → Pages → Build and deployment → Source**, select
+**GitHub Actions** instead of **Deploy from a branch**.
+
+The workflow runs the existing Node tests, copies the static site, and stamps
+`sw.js` with the full deployed Git commit SHA. It checks that the stamped
+worker is valid JavaScript before publishing. Do not manually change cache
+versions. Installed PWAs check for a new worker when opened, returned to the
+foreground, or reconnected; use the app's update prompt to activate it.
+Cache updates do not erase localStorage orders. The source worker has a
+local-development fallback; the generated version is only in the deployed
+artifact.
+
 ## Game removals
 
 In a new or existing order, enter the free space shown on the console **before** removing games. Switch between **تنصيب ألعاب** for installations and **حذف من بلا الكليان** for removals. You can save either list alone or both together.

@@ -1,0 +1,63 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Test application
+        run: |
+          node --test tests/*.test.js
+          node --check js/app.js
+          node --check sw.js
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Prepare versioned static site
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          git archive --format=tar HEAD assets data docs js index.html manifest.json styles.css sw.js | tar -xf - -C _site
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          sha = os.environ["GITHUB_SHA"]
+          if not re.fullmatch(r"[0-9a-f]{40}", sha):
+              raise SystemExit("Invalid Git commit SHA")
+          worker = Path("_site/sw.js")
+          source = worker.read_text(encoding="utf-8")
+          marker = "const CACHE_VERSION = 'ps-workshop-local';"
+          if source.count(marker) != 1:
+              raise SystemExit("Expected exactly one cache version marker")
+          stamped = source.replace(marker, f"const CACHE_VERSION = 'ps-workshop-{sha}';")
+          worker.write_text(stamped, encoding="utf-8")
+          print(f"Publishing cache version ps-workshop-{sha}")
+          PY
+          node --check _site/sw.js
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

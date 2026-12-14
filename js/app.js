@@ -2121,7 +2121,19 @@
   }
 
   function initPwa() {
-    global.addEventListener('online', updateOnlineStatus);
+    function checkForUpdate() {
+      if (pwa.registration && global.navigator.onLine) {
+        pwa.registration.update().catch(function () {});
+      }
+    }
+
+    global.addEventListener('online', function () {
+      updateOnlineStatus();
+      checkForUpdate();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkForUpdate();
+    });
     global.addEventListener('offline', updateOnlineStatus);
 
     global.addEventListener('beforeinstallprompt', function (e) {
@@ -2159,11 +2171,9 @@
           showToast('راكم حالياً بدون أنترنيت — التحديث يحتاج اتصال', 'warning');
           return;
         }
-        if (pwa.registration) {
-          pwa.registration.update().catch(function () {});
-        }
+        checkForUpdate();
         if (postSwMessage({ type: 'REFRESH_CACHE', urls: getArtworkUrls() })) {
-          showToast('جاري تحديث ملفات التطبيق وحفظ صور الألعاب...', 'info');
+          showToast('جاري التحقق من التحديثات وحفظ صور الألعاب...', 'info');
         } else {
           showToast('ملفات الأوفلاين مازال كتتهيأ، حاول بعد لحظات', 'info');
         }
@@ -2185,7 +2195,7 @@
         } else if (msg.type === 'CACHE_REFRESHED') {
           pwa.cacheStats = msg;
           updatePwaUi();
-          showToast('✓ تم تحديث الكاش وحفظ ' + msg.artworkCount + ' صورة لعبة للأوفلاين', 'success');
+          showToast('✓ تم فحص ملفات الأوفلاين وحفظ ' + msg.artworkCount + ' صورة لعبة للأوفلاين', 'success');
         } else if (msg.type === 'CACHE_ERROR') {
           showToast('تعذر تحديث بعض الملفات، تأكد من الاتصال بالأنترنيت', 'warning');
         }
@@ -2198,7 +2208,7 @@
       });
 
       global.navigator.serviceWorker
-        .register('./sw.js', { scope: './' })
+        .register('./sw.js', { scope: './', updateViaCache: 'none' })
         .then(function (reg) {
           pwa.registration = reg;
           if (reg.waiting) {

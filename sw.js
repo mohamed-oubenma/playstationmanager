@@ -3,9 +3,12 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'ps-workshop-v1';
-const SHELL_CACHE = CACHE_VERSION + '-shell';
-const ARTWORK_CACHE = 'ps-workshop-artwork-v1';
+// GitHub Pages stamps this value with the deployed commit SHA.
+// Keep a valid fallback for local development using a static file server.
+const CACHE_VERSION = 'ps-workshop-local';
+const CACHE_PREFIX = 'ps-workshop:' + self.registration.scope + ':';
+const SHELL_CACHE = CACHE_PREFIX + CACHE_VERSION + '-shell';
+const ARTWORK_CACHE = CACHE_PREFIX + CACHE_VERSION + '-artwork';
 
 const CORE_ASSETS = [
   './',
@@ -51,7 +54,7 @@ self.addEventListener('activate', function (event) {
       .then(function (keys) {
         return Promise.all(
           keys.map(function (key) {
-            if (key !== SHELL_CACHE && key !== ARTWORK_CACHE) {
+            if (key.startsWith(CACHE_PREFIX) && key !== SHELL_CACHE && key !== ARTWORK_CACHE) {
               return caches.delete(key);
             }
             return null;
@@ -109,19 +112,6 @@ async function getCacheStats() {
   };
 }
 
-async function refreshShellCache() {
-  const cache = await caches.open(SHELL_CACHE);
-  await Promise.all(
-    CORE_ASSETS.map(async function (asset) {
-      const absUrl = resolveAssetUrl(asset);
-      const resp = await fetch(new Request(absUrl, { cache: 'reload' }));
-      if (resp && resp.ok) {
-        await cache.put(absUrl, resp);
-      }
-    })
-  );
-}
-
 self.addEventListener('message', function (event) {
   const data = event.data || {};
   const reply = function (payload) {
@@ -154,11 +144,10 @@ self.addEventListener('message', function (event) {
   }
 
   if (data.type === 'REFRESH_CACHE') {
+    // The shell is immutable for a release. A new worker installs a new shell.
+    // Only warm artwork here; rewriting the shell could mix two deployments.
     event.waitUntil(
-      refreshShellCache()
-        .then(function () {
-          return cacheArtworkUrls(data.urls || []);
-        })
+      cacheArtworkUrls(data.urls || [])
         .then(function () {
           return getCacheStats();
         })
@@ -206,14 +195,13 @@ self.addEventListener('fetch', function (event) {
   const isArtwork = url.pathname.indexOf('/assets/games/') !== -1 && !url.pathname.endsWith('/placeholder.svg');
 
   event.respondWith(
-    caches.match(request).then(async function (cached) {
+    caches.open(isArtwork ? ARTWORK_CACHE : SHELL_CACHE).then(async function (cache) {
+      const cached = await cache.match(request);
       if (cached) return cached;
 
       const networkResp = await fetch(request);
       if (networkResp && networkResp.ok) {
-        const targetCache = isArtwork ? ARTWORK_CACHE : SHELL_CACHE;
-        const cache = await caches.open(targetCache);
-        cache.put(request, networkResp.clone());
+        await cache.put(request, networkResp.clone());
       }
       return networkResp;
     })
