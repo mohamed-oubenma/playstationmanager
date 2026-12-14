@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0f19" />
+  <meta name="description" content="تطبيق تسيير فلاش وتعمير ألعاب PS4 و PS3 وتتبع تنصيب طلبات الكليان" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="LYAZIDI GAMES" />
   <title>LYAZIDI GAMES | تسيير فلاش وتعمير ألعاب PS4 &amp; PS3</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="assets/brand/favicon-48.png" />
@@ -17,7 +22,7 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
-          <img class="brand-logo" src="assets/brand/lyazidi-games.png" alt="LYAZIDI GAMES" width="72" height="72" decoding="async" />
+          <img class="brand-logo" src="assets/brand/icon-192.png" alt="LYAZIDI GAMES" width="72" height="72" decoding="async" />
           <div class="brand-text">
             <h1 id="header-shop-name">ورشة فلاش وتعمير البلايستيشن</h1>
             <p class="brand-sub">تسيير طلبات الكليان، ألعاب PS4 و PS3، ومتابعة التنصيب والحذف</p>
@@ -42,6 +47,14 @@
         </nav>
 
         <div class="topbar-actions">
+          <span id="pwa-offline-pill" class="offline-pill hidden" role="status" aria-live="polite">
+            <span class="offline-dot" aria-hidden="true"></span>
+            <span>بدون أنترنيت</span>
+          </span>
+          <button type="button" class="btn btn-sm btn-primary hidden" id="btn-pwa-install" title="تثبيت التطبيق على الجهاز">
+            <span>📲</span>
+            <span class="install-btn-label">تثبيت</span>
+          </button>
           <button type="button" class="icon-btn" id="btn-theme-toggle" title="تبديل المظهر (داكن / فاتح)" aria-label="تبديل المظهر">
             <span id="theme-icon">☀️</span>
           </button>
@@ -51,6 +64,13 @@
 
     <!-- Main Content -->
     <main class="main-content">
+      <div id="pwa-update-banner" class="pwa-update-banner hidden" role="status" aria-live="polite">
+        <div class="demo-banner-text">
+          <strong>🔄 تحديث جديد جاهز:</strong>
+          <span>كاينة نسخة جديدة من التطبيق. حدّث باش تستافد من آخر التعديلات بلا ما يضيعو الطلبات ديالك.</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-pwa-update">تحديث الآن</button>
+      </div>
       <!-- ==================== VIEW 1: ORDERS & INSTALL CHECKLIST ==================== -->
       <section id="view-orders" class="view active" aria-labelledby="heading-orders">
         <div class="kpi-strip" id="orders-kpis"></div>
@@ -359,12 +379,16 @@
             </div>
           </div>
 
-          <div class="card card-full">
-            <h3>📱 فكرة المرحلة الجاية: التحويل لأبليكاسيون ديال التليفون</h3>
-            <p class="card-sub">
-              هاد النسخة دابا خدامة ويب وكتلائم شاشة التليفون والبيسي، وتقدر تجربها فالمحل حتى تعجبك.
-              ملي نبغيو نقلبوها أبليكاسيون ديال التليفون (Android APK)، نقدرو نغلفو هاد التصميم ولا نطوروه بـ React Native / Capacitor مع ميزات بحال: سكان الكود بار/QR على البلا، طباعة تيكيت بالبلوتوث، ومزامنة البيانات بين البيسي والتليفون.
+          <div class="card card-full" id="pwa-settings-card">
+            <h3>📱 تطبيق الهاتف والعمل بدون أنترنيت (PWA)</h3>
+            <p class="card-sub" id="pwa-status-text">
+              جاري فحص جاهزية التطبيق للتثبيت والعمل بدون أنترنيت...
             </p>
+            <div id="pwa-guide-box" class="pwa-guide-box hidden"></div>
+            <div class="backup-buttons">
+              <button type="button" class="btn btn-primary hidden" id="btn-settings-install">📲 تثبيت التطبيق على هذا الجهاز</button>
+              <button type="button" class="btn btn-outline" id="btn-check-update">🔄 فحص التحديثات وتهيئة الأوفلاين</button>
+            </div>
           </div>
         </div>
       </section>

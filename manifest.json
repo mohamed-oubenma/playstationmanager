@@ -1,13 +1,17 @@
 {
+  "id": "./",
   "name": "LYAZIDI GAMES - تسيير ألعاب البلايستيشن",
   "short_name": "LYAZIDI GAMES",
   "description": "تطبيق تسيير فلاش وتعمير ألعاب PS4 و PS3 وتتبع تنصيب طلبات الكليان",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#0b0f19",
   "theme_color": "#0b0f19",
   "dir": "rtl",
   "lang": "ar",
+  "categories": ["business", "utilities"],
   "icons": [
     {
       "src": "assets/brand/icon-192.png",
@@ -20,6 +24,46 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "assets/brand/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/brand/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "طلب جديد",
+      "short_name": "طلب جديد",
+      "description": "تسجيل طلب كليان جديد",
+      "url": "./index.html?view=builder",
+      "icons": [
+        {
+          "src": "assets/brand/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "مكتبة الألعاب",
+      "short_name": "الألعاب",
+      "description": "تصفح وتعديل مكتبة PS4 و PS3",
+      "url": "./index.html?view=catalog",
+      "icons": [
+        {
+          "src": "assets/brand/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

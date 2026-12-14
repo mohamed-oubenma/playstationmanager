@@ -12,6 +12,7 @@ A browser-based manager for PS3 and PS4 workshop orders, with an Arabic / Morocc
 - Print customer tickets and prepare WhatsApp messages.
 - Switch between light and dark themes.
 - Export and restore JSON backups.
+- Install as a Progressive Web App (PWA) for offline use on mobile and desktop.
 
 ## Run locally
 
@@ -56,3 +57,4 @@ Artwork sources and edition notes are recorded in [`assets/games/sources.json`](
 - `js/orders.js`: order progress, storage estimates, game matching, and customer messages.
 - `js/app.js`: interface and application behavior.
 - `manifest.json`: web app metadata.
+- `sw.js`: Service Worker for offline caching and PWA installation.

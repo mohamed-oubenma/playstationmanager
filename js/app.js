@@ -196,14 +196,18 @@
     }
   }
 
-  function switchView(viewName) {
-    ui.activeView = viewName;
+  function syncActiveViewClasses() {
     document.querySelectorAll('.view').forEach(function (el) {
-      el.classList.toggle('active', el.id === 'view-' + viewName);
+      el.classList.toggle('active', el.id === 'view-' + ui.activeView);
     });
     document.querySelectorAll('[data-nav]').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-nav') === viewName);
+      btn.classList.toggle('active', btn.getAttribute('data-nav') === ui.activeView);
     });
+  }
+
+  function switchView(viewName) {
+    ui.activeView = viewName;
+    syncActiveViewClasses();
     if (viewName === 'builder') {
       renderBuilder();
     } else if (viewName === 'catalog') {
@@ -1462,6 +1466,7 @@
   function renderSettings() {
     document.getElementById('setting-shop-name').value = state.settings.shopName || '';
     document.getElementById('setting-wa-template').value = state.settings.whatsappTemplate || '';
+    updatePwaUi();
   }
 
   function populateGenreSelects() {
@@ -1930,11 +1935,316 @@
     showToast('✓ تم مسح الأمثلة التجريبية — المحل جاهز للخدمة!', 'success');
   }
 
+  // ==================== PWA & OFFLINE SUPPORT ====================
+  const pwa = {
+    deferredPrompt: null,
+    registration: null,
+    waitingWorker: null,
+    reloading: false,
+    artworkWarmSent: false,
+    cacheStats: null,
+    persisted: null
+  };
+
+  function getArtworkUrls() {
+    const artwork = global.PSGameArtwork || {};
+    const seen = Object.create(null);
+    const urls = [];
+    Object.keys(artwork).forEach(function (key) {
+      const file = artwork[key];
+      if (!file) return;
+      const path = './assets/games/' + file;
+      if (!seen[path]) {
+        seen[path] = true;
+        urls.push(path);
+      }
+    });
+    return urls;
+  }
+
+  function isStandaloneMode() {
+    const standaloneMedia =
+      typeof global.matchMedia === 'function' &&
+      global.matchMedia('(display-mode: standalone)').matches;
+    return Boolean(standaloneMedia || global.navigator.standalone === true);
+  }
+
+  function isIosDevice() {
+    const ua = global.navigator.userAgent || '';
+    const isTouchMac =
+      global.navigator.platform === 'MacIntel' && (global.navigator.maxTouchPoints || 0) > 1;
+    return /iphone|ipad|ipod/i.test(ua) || isTouchMac;
+  }
+
+  function postSwMessage(payload) {
+    const target =
+      (global.navigator.serviceWorker && global.navigator.serviceWorker.controller) ||
+      (pwa.registration && pwa.registration.active);
+    if (target) {
+      target.postMessage(payload);
+      return true;
+    }
+    return false;
+  }
+
+  function requestPersistentStorage() {
+    if (!global.navigator.storage || typeof global.navigator.storage.persist !== 'function') {
+      return;
+    }
+    global.navigator.storage
+      .persist()
+      .then(function (granted) {
+        pwa.persisted = Boolean(granted);
+        updatePwaUi();
+      })
+      .catch(function () {});
+  }
+
+  function warmArtworkCache() {
+    if (pwa.artworkWarmSent || !global.navigator.onLine) return;
+    if (document.readyState !== 'complete') {
+      if (!pwa.warmScheduledOnLoad) {
+        pwa.warmScheduledOnLoad = true;
+        global.addEventListener(
+          'load',
+          function () {
+            setTimeout(warmArtworkCache, 600);
+          },
+          { once: true }
+        );
+      }
+      return;
+    }
+    const urls = getArtworkUrls();
+    if (postSwMessage({ type: 'CACHE_ARTWORK', urls: urls })) {
+      pwa.artworkWarmSent = true;
+    }
+  }
+
+  function updateOnlineStatus() {
+    const offlinePill = document.getElementById('pwa-offline-pill');
+    if (offlinePill) {
+      offlinePill.classList.toggle('hidden', global.navigator.onLine);
+    }
+    if (global.navigator.onLine) {
+      warmArtworkCache();
+    }
+    updatePwaUi();
+  }
+
+  function updatePwaUi() {
+    const canInstall = Boolean(pwa.deferredPrompt && !isStandaloneMode());
+    const topInstallBtn = document.getElementById('btn-pwa-install');
+    const settingsInstallBtn = document.getElementById('btn-settings-install');
+    const updateBanner = document.getElementById('pwa-update-banner');
+    const statusText = document.getElementById('pwa-status-text');
+    const guideBox = document.getElementById('pwa-guide-box');
+    const checkBtn = document.getElementById('btn-check-update');
+
+    if (topInstallBtn) topInstallBtn.classList.toggle('hidden', !canInstall);
+    if (settingsInstallBtn) settingsInstallBtn.classList.toggle('hidden', !canInstall);
+    if (updateBanner) updateBanner.classList.toggle('hidden', !pwa.waitingWorker);
+
+    const standalone = isStandaloneMode();
+    const secure = Boolean(global.isSecureContext);
+    const hasSw = Boolean('serviceWorker' in global.navigator && secure);
+
+    if (checkBtn) {
+      checkBtn.classList.toggle('hidden', !hasSw);
+    }
+
+    if (statusText) {
+      const parts = [];
+      parts.push(standalone ? 'الوضع الحالي: مثبت كتطبيق مستقل ✓' : 'الوضع الحالي: مفتوح عبر المتصفح');
+      parts.push(global.navigator.onLine ? 'متصل بالأنترنيت' : 'بدون أنترنيت (البيانات محفوظة محلياً)');
+      if (hasSw && pwa.cacheStats) {
+        parts.push(
+          'جاهز بدون أنترنيت ✓ (' +
+            pwa.cacheStats.artworkCount +
+            ' صورة لعبة محفوظة)'
+        );
+      } else if (hasSw) {
+        parts.push('جاري تهيئة ملفات الأوفلاين...');
+      } else {
+        parts.push('العمل بدون أنترنيت يحتاج رابط HTTPS أو localhost');
+      }
+      if (pwa.persisted === true) {
+        parts.push('حفظ دائم مفعّل ✓');
+      }
+      statusText.textContent = parts.join(' • ');
+    }
+
+    if (guideBox) {
+      let guideHtml = '';
+      if (!secure) {
+        guideHtml =
+          'باش يخدم التثبيت والأوفلاين على التليفون، خاص التطبيق يتحل عبر رابط <strong>HTTPS</strong> (بحال GitHub Pages أو Cloudflare Pages) أو <code>localhost</code>. حالياً التطبيق مفتوح من ملف محلي أو HTTP عادي.';
+      } else if (!standalone && isIosDevice()) {
+        guideHtml =
+          '<strong>لتثبيت التطبيق على iPhone / iPad:</strong> افتح التطبيق فـ Safari، اضغط على زر <strong>المشاركة (Share ⬆)</strong> لتحت، ومن بعد اختار <strong>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</strong>.';
+      } else if (!standalone && !canInstall) {
+        guideHtml =
+          'تقدر تثبت التطبيق من قائمة المتصفح (⋮) عبر اختيار <strong>«تثبيت التطبيق»</strong> أو <strong>«إضافة إلى الشاشة الرئيسية»</strong>. المعلومات ديالك كتبقى مسجلة محلياً فكل جهاز بوحدو — استعمل النسخ الاحتياطي (JSON) ملي تبغي تنقلها بين البيسي والتليفون.';
+      } else if (standalone) {
+        guideHtml =
+          'التطبيق راه خدام دابا كتطبيق مستقل وبدون أنترنيت. تذكر تصدّر نسخة احتياطية (JSON) من الفوق ملي تبغي تنقل الطلبات بين التليفون والبيسي.';
+      }
+      guideBox.innerHTML = guideHtml;
+      guideBox.classList.toggle('hidden', !guideHtml);
+    }
+  }
+
+  function promptInstallApp() {
+    if (!pwa.deferredPrompt) return;
+    const promptEvent = pwa.deferredPrompt;
+    pwa.deferredPrompt = null;
+    updatePwaUi();
+    promptEvent.prompt();
+    promptEvent.userChoice
+      .then(function (choice) {
+        if (choice && choice.outcome === 'accepted') {
+          requestPersistentStorage();
+          showToast('✓ جاري تثبيت التطبيق على جهازك...', 'success');
+        }
+      })
+      .catch(function () {});
+  }
+
+  function watchInstallingWorker(worker) {
+    if (!worker) return;
+    worker.addEventListener('statechange', function () {
+      if (worker.state === 'installed' && global.navigator.serviceWorker.controller) {
+        pwa.waitingWorker = (pwa.registration && pwa.registration.waiting) || worker;
+        updatePwaUi();
+      }
+    });
+  }
+
+  function initPwa() {
+    global.addEventListener('online', updateOnlineStatus);
+    global.addEventListener('offline', updateOnlineStatus);
+
+    global.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      pwa.deferredPrompt = e;
+      updatePwaUi();
+    });
+
+    global.addEventListener('appinstalled', function () {
+      pwa.deferredPrompt = null;
+      requestPersistentStorage();
+      updatePwaUi();
+      showToast('✓ تم تثبيت LYAZIDI GAMES كتطبيق بنجاح', 'success');
+    });
+
+    const topInstallBtn = document.getElementById('btn-pwa-install');
+    const settingsInstallBtn = document.getElementById('btn-settings-install');
+    const updateBtn = document.getElementById('btn-pwa-update');
+    const checkBtn = document.getElementById('btn-check-update');
+
+    if (topInstallBtn) topInstallBtn.addEventListener('click', promptInstallApp);
+    if (settingsInstallBtn) settingsInstallBtn.addEventListener('click', promptInstallApp);
+
+    if (updateBtn) {
+      updateBtn.addEventListener('click', function () {
+        if (!pwa.waitingWorker) return;
+        updateBtn.disabled = true;
+        pwa.waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      });
+    }
+
+    if (checkBtn) {
+      checkBtn.addEventListener('click', function () {
+        if (!global.navigator.onLine) {
+          showToast('راكم حالياً بدون أنترنيت — التحديث يحتاج اتصال', 'warning');
+          return;
+        }
+        if (pwa.registration) {
+          pwa.registration.update().catch(function () {});
+        }
+        if (postSwMessage({ type: 'REFRESH_CACHE', urls: getArtworkUrls() })) {
+          showToast('جاري تحديث ملفات التطبيق وحفظ صور الألعاب...', 'info');
+        } else {
+          showToast('ملفات الأوفلاين مازال كتتهيأ، حاول بعد لحظات', 'info');
+        }
+      });
+    }
+
+    if (isStandaloneMode()) {
+      requestPersistentStorage();
+    }
+
+    if ('serviceWorker' in global.navigator && global.isSecureContext) {
+      global.navigator.serviceWorker.addEventListener('message', function (event) {
+        const msg = event.data || {};
+        if (msg.type === 'ARTWORK_CACHED') {
+          postSwMessage({ type: 'GET_CACHE_STATUS' });
+        } else if (msg.type === 'CACHE_STATUS') {
+          pwa.cacheStats = msg;
+          updatePwaUi();
+        } else if (msg.type === 'CACHE_REFRESHED') {
+          pwa.cacheStats = msg;
+          updatePwaUi();
+          showToast('✓ تم تحديث الكاش وحفظ ' + msg.artworkCount + ' صورة لعبة للأوفلاين', 'success');
+        } else if (msg.type === 'CACHE_ERROR') {
+          showToast('تعذر تحديث بعض الملفات، تأكد من الاتصال بالأنترنيت', 'warning');
+        }
+      });
+
+      global.navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (pwa.reloading) return;
+        pwa.reloading = true;
+        global.location.reload();
+      });
+
+      global.navigator.serviceWorker
+        .register('./sw.js', { scope: './' })
+        .then(function (reg) {
+          pwa.registration = reg;
+          if (reg.waiting) {
+            pwa.waitingWorker = reg.waiting;
+          }
+          if (reg.installing) {
+            watchInstallingWorker(reg.installing);
+          }
+          reg.addEventListener('updatefound', function () {
+            watchInstallingWorker(reg.installing);
+          });
+          updatePwaUi();
+          return global.navigator.serviceWorker.ready;
+        })
+        .then(function () {
+          postSwMessage({ type: 'GET_CACHE_STATUS' });
+          warmArtworkCache();
+          updatePwaUi();
+        })
+        .catch(function (err) {
+          console.warn('Service Worker registration skipped:', err);
+          updatePwaUi();
+        });
+    }
+
+    updateOnlineStatus();
+  }
+
+  function applyInitialViewFromUrl() {
+    try {
+      const params = new URLSearchParams(global.location.search);
+      const requested = params.get('view');
+      if (requested && ['orders', 'builder', 'catalog', 'settings'].indexOf(requested) !== -1) {
+        ui.activeView = requested;
+        syncActiveViewClasses();
+      }
+    } catch (err) {}
+  }
+
   // ==================== INIT ====================
   function init() {
     populateGenreSelects();
     resetBuilder();
     bindEvents();
+    applyInitialViewFromUrl();
+    initPwa();
     renderAll();
   }
 
