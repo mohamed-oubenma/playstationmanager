@@ -2,19 +2,21 @@
 
 Ideas for future development. Adding an idea here does not begin implementation.
 
-## Finance section and monthly revenue reports
+## Finance section and collected-payment reports
 
 Status — Planned for the future. No implementation yet.
 
-Add a finance section to the manager so the shop owner can review how much revenue the PlayStation workshop generates each month.
+Add a finance section to the manager so the shop owner can review the money actually received by the workshop over a selected period.
 
 The section should include:
 
-- Total monthly revenue.
-- Revenue broken down by service, including repairs, game installations, and flashing.
-- A way to select the month to review.
+- A period selector that supports a specific day, a month, or a year.
+- The total amount of money actually collected during the selected period.
+- Count only payments confirmed as received/collected in the app.
+- Do not include outstanding customer balances or unpaid amounts in the total.
+- Do not split the total into service categories such as repairs, game installations, or flashing; show one overall collected amount for the selected period.
 
-Before implementation, decide how to distinguish money actually collected from outstanding balances, and how to split revenue for orders that combine several services.
+The report must be based on confirmed received payments, not the order's full price or the remaining balance.
 
 ## Make the app suitable for everyday phone use
 
