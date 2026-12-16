@@ -37,6 +37,7 @@
           <button type="button" class="nav-btn nav-btn-primary" data-nav="builder">
             <span>+ كليان / طلب جديد</span>
           </button>
+          <button type="button" class="nav-btn" data-nav="finance"><span>المالية</span></button>
           <button type="button" class="nav-btn" data-nav="catalog">
             <span>مكتبة الألعاب</span>
             <span class="nav-badge nav-badge-muted" id="nav-badge-catalog">0</span>
@@ -116,6 +117,18 @@
             <div id="order-detail" class="order-detail-card"></div>
           </div>
         </div>
+      </section>
+
+      <!-- ==================== FINANCE VIEW ==================== -->
+      <section id="view-finance" class="view" aria-labelledby="heading-finance">
+        <div class="view-header"><div><h2 id="heading-finance">المالية والمداخيل</h2><p class="view-subtitle">حساب الفلوس اللي دخلات للمحل فعلاً، بلا المبالغ اللي باقي على الكليان</p></div></div>
+        <div class="card finance-filter-card"><div class="form-row-2">
+          <div class="form-group"><label for="finance-period">الفترة</label><select id="finance-period" class="select-input"><option value="day">نهار</option><option value="month" selected>شهر</option><option value="year">عام</option></select></div>
+          <div class="form-group"><label for="finance-date">اختار التاريخ</label><input id="finance-date" type="month" /></div>
+        </div></div>
+        <div class="finance-total-card card"><span class="kpi-label">مجموع المبالغ المقبوضة</span><strong id="finance-total" class="finance-total-value">0 DH</strong><span id="finance-period-label" class="field-hint"></span></div>
+        <div class="card finance-history-card"><h3>تفاصيل المبالغ المقبوضة</h3><div id="finance-payments-list"></div></div>
+        <p class="field-hint finance-legacy-note">المبالغ القديمة المسجلة بلا تاريخ قبض مؤكد ما كتدخلش فهاد التقرير.</p>
       </section>
 
       <!-- ==================== VIEW 2: NEW / EDIT ORDER BUILDER ==================== -->
@@ -404,6 +417,7 @@
         <span class="mnav-icon">＋</span>
         <span>طلب جديد</span>
       </button>
+      <button type="button" class="mobile-nav-btn" data-nav="finance"><span class="mnav-icon">💰</span><span>المالية</span></button>
       <button type="button" class="mobile-nav-btn" data-nav="catalog">
         <span class="mnav-icon">🎮</span>
         <span>الألعاب</span>

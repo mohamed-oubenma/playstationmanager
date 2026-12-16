@@ -2070,3 +2070,12 @@ body[data-theme='light'] .mobile-nav-btn.active {
     display: none !important;
   }
 }
+
+/* Finance */
+.finance-filter-card { margin-bottom: 14px; }
+.finance-total-card { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.finance-total-value { font-size: clamp(2rem, 7vw, 3rem); color: var(--success); direction: ltr; text-align: right; }
+.finance-payment-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.finance-payment-row:last-child { border-bottom: 0; }
+.finance-payment-row small { display: block; color: var(--text-muted); margin-top: 4px; }
+.finance-legacy-note { margin-top: 12px; }

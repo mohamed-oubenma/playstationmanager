@@ -25,6 +25,8 @@
     catalogDriveFilter: 'ALL',
     catalogSearch: '',
 
+    financePeriod: 'month',
+    financeDate: '',
     builder: null
   };
 
@@ -212,6 +214,8 @@
       renderBuilder();
     } else if (viewName === 'catalog') {
       renderCatalog();
+    } else if (viewName === 'finance') {
+      renderFinanceView();
     } else if (viewName === 'settings') {
       renderSettings();
     } else {
@@ -1174,6 +1178,7 @@
 
     const model = getConsoleModel(b.consoleModelId);
     const nowIso = new Date().toISOString();
+    const todayLocal = localDateKey(new Date());
 
     const existing = state.orders.find(function (o) { return o.id === b.editingOrderId; });
     const order = existing || {
@@ -1183,6 +1188,13 @@
       isDemo: false,
       createdAt: nowIso
     };
+
+    const previousPaid = existing ? (Number(existing.paidMad) || 0) : 0;
+    const nextPaid = Number(b.paidMad) || 0;
+    order.paymentHistory = Array.isArray(order.paymentHistory) ? order.paymentHistory : [];
+    if (nextPaid > previousPaid) {
+      order.paymentHistory.push({ id: 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), amountMad: Math.round((nextPaid - previousPaid) * 100) / 100, date: todayLocal, createdAt: nowIso });
+    }
 
     Object.assign(order, {
       customerName: b.customerName,
@@ -1469,6 +1481,40 @@
     updatePwaUi();
   }
 
+  function localDateKey(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+
+  function renderFinanceView() {
+    const period = ui.financePeriod || 'month';
+    const input = document.getElementById('finance-date');
+    if (!input) return;
+    if (!ui.financeDate) {
+      const today = localDateKey(new Date());
+      ui.financeDate = period === 'day' ? today : (period === 'month' ? today.slice(0, 7) : today.slice(0, 4));
+    }
+    input.type = period === 'day' ? 'date' : (period === 'month' ? 'month' : 'number');
+    if (period === 'year') { input.min = '2000'; input.max = '2100'; }
+    input.value = ui.financeDate;
+    const key = ui.financeDate;
+    const payments = [];
+    state.orders.forEach(function (order) {
+      (Array.isArray(order.paymentHistory) ? order.paymentHistory : []).forEach(function (payment) {
+        if (!payment || !/^\\d{4}-\\d{2}-\\d{2}$/.test(payment.date || '')) return;
+        const matches = period === 'day' ? payment.date === key : (period === 'month' ? payment.date.slice(0, 7) === key : payment.date.slice(0, 4) === key);
+        const amount = Number(payment.amountMad) || 0;
+        if (matches && amount > 0) payments.push({ order: order, payment: payment, amount: amount });
+      });
+    });
+    const total = payments.reduce(function (sum, item) { return sum + item.amount; }, 0);
+    document.getElementById('finance-total').textContent = total.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' DH';
+    document.getElementById('finance-period-label').textContent = period === 'day' ? 'نهار ' + key : (period === 'month' ? 'شهر ' + key : 'سنة ' + key);
+    const list = document.getElementById('finance-payments-list');
+    list.innerHTML = payments.length ? payments.sort(function (a, b) { return b.payment.date.localeCompare(a.payment.date); }).map(function (item) {
+      return '<div class="finance-payment-row"><div><strong>' + escapeHtml(item.order.customerName || 'كليان') + '</strong><small>طلب #' + escapeHtml(item.order.ticketNumber) + ' · ' + escapeHtml(item.payment.date) + '</small></div><strong dir="ltr">+' + item.amount.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' DH</strong></div>';
+    }).join('') : '<p class="field-hint">ما كاين حتى مبلغ مقبوض فهاد الفترة.</p>';
+  }
+
   function populateGenreSelects() {
     const selects = [
       document.getElementById('builder-genre-filter'),
@@ -1492,11 +1538,24 @@
     if (ui.activeView === 'builder') renderBuilder();
     if (ui.activeView === 'catalog') renderCatalog();
     if (ui.activeView === 'settings') renderSettings();
+    if (ui.activeView === 'finance') renderFinanceView();
   }
 
   // ==================== EVENT LISTENERS ====================
   function bindEvents() {
     bindGameCoverPreview();
+
+    document.addEventListener('change', function (e) {
+      if (e.target.id === 'finance-period') {
+        ui.financePeriod = e.target.value;
+        const today = localDateKey(new Date());
+        ui.financeDate = ui.financePeriod === 'day' ? today : (ui.financePeriod === 'month' ? today.slice(0, 7) : today.slice(0, 4));
+        renderFinanceView();
+      } else if (e.target.id === 'finance-date') {
+        ui.financeDate = e.target.value;
+        renderFinanceView();
+      }
+    });
 
     // Keep the controller placeholder visible if a local cover cannot be loaded.
     document.addEventListener('error', function (e) {
@@ -2241,7 +2300,7 @@
     try {
       const params = new URLSearchParams(global.location.search);
       const requested = params.get('view');
-      if (requested && ['orders', 'builder', 'catalog', 'settings'].indexOf(requested) !== -1) {
+      if (requested && ['orders', 'builder', 'catalog', 'finance', 'settings'].indexOf(requested) !== -1) {
         ui.activeView = requested;
         syncActiveViewClasses();
       }
